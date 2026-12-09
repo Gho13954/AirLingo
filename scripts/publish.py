@@ -102,7 +102,10 @@ if args.rid.startswith("osx-"):
                       "CFBundlePackageType": "APPL", "CFBundleIconFile": "airlingo.icns", "NSHighResolutionCapable": True,
                       "LSMinimumSystemVersion": "14.0"}, stream)
     if sys.platform == "darwin":
-        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(bundle)], check=True)
+        from sign_macos import sign_bundle
+        sign_bundle(bundle)
+    else:
+        sys.exit("Build the Mac release on macOS so its persistent signing identity can be verified.")
 else:
     shutil.copy2(ROOT / "src/AirLingo.Desktop/Assets/airlingo.png", binary / "airlingo.png")
 final = output / bundle.name

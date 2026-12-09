@@ -38,6 +38,6 @@
 - Mac 原生窗口验证已复现旧恢复逻辑抢占焦点；修复后报错恢复保持前台窗口的键盘焦点和层级，正常完成或取消仍激活主窗口。未重置系统授权记录来重复触发权限弹窗。
 - Avalonia 无窗口界面检查覆盖按钮位置、快捷键录入与取消、明暗主题、固定保存栏，以及框选反向拖拽、右键与 Esc 取消；Mac 原生快捷键注册、重复冲突、暂停/恢复通过。
 - Mac 发布包的识字进程使用包内模型和动态库通过。Windows 完成目标架构构建与包资源检查；当前环境无法运行 Windows 原生框选。
-- 用户已确认框选后文字识别并填入原文。混合缩放多屏（含负坐标）尚未完成实机验证。
+- 用户已确认框选后文字识别并填入原文。Mac 打包已改为固定本地证书与应用标识，两个不同程序文件的签名身份一致；用户已为新身份授权，后续更新沿用此身份。旧临时签名迁移需要一次重新授权；本地签名不替代 Developer ID 公证。混合缩放多屏（含负坐标）尚未完成实机验证。
 
 模型和运行库来源：[PaddleOCR](https://www.paddleocr.ai/v3.3.1/en/version3.x/module_usage/text_recognition.html)、[RapidOCR](https://github.com/RapidAI/RapidOCR)、[ONNX Runtime](https://onnxruntime.ai/docs/get-started/with-csharp.html)。许可随包分发于 `offline/ocr/`。

@@ -16,9 +16,12 @@ Windows 打开 `AirLingo.exe`；M 系列 Mac（macOS 14+）打开 `AirLingo.app`
 
 ```sh
 python3 scripts/prepare_ocr.py  # 开发打包时准备识字资源
+python3 scripts/sign_macos.py --initialize  # Mac 首次配置固定本地签名
 python3 scripts/publish.py win-x64
 python3 scripts/publish.py osx-arm64
 # Intel Mac 仅保留打包指令：python3 scripts/publish.py osx-x64
 ```
 
 打包前需先通过 `prepare_models.py`、`prepare_runtime.py <rid>`、`prepare_hunyuan.py` 准备双模型及对应运行时；Windows 还需 `prepare_windows_vcrt.py`。最终用户无需下载模型。
+
+Mac 本地签名固定保存在 `~/Library/Application Support/AirLingoBuild/signing`，请备份并沿用；不进入源码或发布包，缺失时打包会停止。由旧临时签名迁移需重新授权一次；本地自签名不等于 Apple Developer ID 公证。
