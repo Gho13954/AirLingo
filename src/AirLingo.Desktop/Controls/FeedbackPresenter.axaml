@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:AirLingo.Desktop.Controls"
+             x:Class="AirLingo.Desktop.Controls.FeedbackPresenter">
+  <UserControl.Styles>
+    <Style Selector="Border.feedbackCard"><Setter Property="Background" Value="{DynamicResource SurfaceBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="Border.feedbackBadge"><Setter Property="Background" Value="{DynamicResource TintBrush}" /></Style>
+    <Style Selector="Border.feedbackBadge.danger"><Setter Property="Background" Value="{DynamicResource DangerTintBrush}" /></Style>
+    <Style Selector="controls|ActionIcon.feedbackIcon"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="controls|ActionIcon.feedbackIcon.danger"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></Style>
+    <Style Selector="Border.feedbackCard.notice"><Setter Property="Background" Value="{DynamicResource NoticeSurfaceBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource NoticeLineBrush}" /></Style>
+    <Style Selector="Border.feedbackBadge.notice"><Setter Property="Background" Value="{DynamicResource NoticeTintBrush}" /></Style>
+    <Style Selector="controls|ActionIcon.feedbackIcon.notice"><Setter Property="Foreground" Value="{DynamicResource NoticeBrush}" /></Style>
+    <Style Selector="TextBlock.feedbackText"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+    <Style Selector="TextBlock.feedbackText.notice"><Setter Property="Foreground" Value="{DynamicResource NoticeBrush}" /></Style>
+    <Style Selector="Button.confirmDelete"><Setter Property="Background" Value="#C73843" /><Setter Property="Foreground" Value="White" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="Button.confirmDelete:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#D8444F" /><Setter Property="Foreground" Value="White" /></Style>
+  </UserControl.Styles>
+  <Grid ClipToBounds="True">
+    <Border x:Name="ToastCard" Classes="feedbackCard" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
+            MinWidth="240" MaxWidth="420" Margin="24,72,30,24" Padding="14,12" CornerRadius="12" BoxShadow="0 8 24 0 #24000000">
+      <Grid ColumnDefinitions="30,*">
+        <Border x:Name="ToastBadge" Classes="feedbackBadge" Width="28" Height="28" CornerRadius="8" VerticalAlignment="Center">
+          <controls:ActionIcon x:Name="ToastIcon" Classes="feedbackIcon" Kind="Check" Width="17" Height="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock x:Name="ToastMessage" Classes="feedbackText" Grid.Column="1" Margin="10,0,0,0" FontSize="13" TextWrapping="Wrap" MaxWidth="290" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <Grid x:Name="DialogOverlay" IsVisible="False" Background="#66081018" KeyboardNavigation.TabNavigation="Cycle">
+      <Border x:Name="DialogCard" Classes="feedbackCard" Width="420" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Padding="24" CornerRadius="16" BoxShadow="0 20 60 0 #40000000">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid ColumnDefinitions="44,*">
+            <Border x:Name="DialogBadge" Classes="feedbackBadge" Width="40" Height="40" CornerRadius="12">
+              <controls:ActionIcon x:Name="DialogIcon" Classes="feedbackIcon" Kind="Check" Width="23" Height="23" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock x:Name="DialogTitle" Grid.Column="1" FontSize="17" FontWeight="SemiBold" Margin="12,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
+          </Grid>
+          <ScrollViewer x:Name="DialogBody" Grid.Row="1" IsVisible="False" MaxHeight="220" Margin="56,12,4,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="DialogMessage" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,24,0,0">
+            <Button x:Name="DialogCancel" Classes="outlined" Content="取消" MinWidth="84" IsVisible="False" Click="CancelDialog" />
+            <Button x:Name="DialogConfirm" Classes="primary" Content="确定" MinWidth="84" Click="DismissDialog" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,177 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:AirLingo.Desktop.Controls" xmlns:vm="using:AirLingo.Desktop.ViewModels" xmlns:model="using:AirLingo.Model.Entity"
+        x:Class="AirLingo.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel"
+        Title="AirLingo · 离线翻译" Width="1240" Height="820" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen" Icon="/Assets/airlingo.ico">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TranslateCommand}" />
+    <KeyBinding Gesture="Meta+Enter" Command="{Binding TranslateCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+  </Window.KeyBindings>
+  <Grid>
+  <Grid x:Name="MainShell" ColumnDefinitions="Auto,*">
+    <Border x:Name="Sidebar" Width="{Binding SidebarWidth}" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+      <Border.Transitions>
+        <Transitions><DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseInOut" /></Transitions>
+      </Border.Transitions>
+      <Grid RowDefinitions="Auto,*,Auto" Margin="{Binding SidebarPadding}">
+        <Grid.Transitions>
+          <Transitions><ThicknessTransition Property="Margin" Duration="0:0:0.22" Easing="CubicEaseInOut" /></Transitions>
+        </Grid.Transitions>
+        <StackPanel>
+          <Button Classes="brand" Click="GoToTranslator" Padding="0" Margin="10,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="AirLingo" AutomationProperties.Name="AirLingo">
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+              <Image Source="/Assets/airlingo.png" Width="36" Height="36" />
+              <TextBlock Text="AirLingo" IsVisible="{Binding !SidebarCollapsed}" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <StackPanel Spacing="7" Margin="0,34,0,0">
+            <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsTranslator}" Click="ShowTranslator" ToolTip.Tip="翻译"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="Translate" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="翻译" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
+            <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsHistory}" Click="ShowHistory" ToolTip.Tip="记录"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="History" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="记录" VerticalAlignment="Center" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
+            <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsSettings}" Click="ShowSettings" ToolTip.Tip="设置"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="Settings" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="设置" VerticalAlignment="Center" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Spacing="13">
+          <Border Background="{DynamicResource TintBrush}" CornerRadius="8" Padding="14" IsVisible="{Binding !SidebarCollapsed}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding AppliedModel.Name}" FontSize="12" />
+              <TextBlock Text="{Binding MemoryTotal}" Classes="muted" FontSize="11" HorizontalAlignment="Left" ToolTip.Tip="{Binding MemoryUsage}" />
+            </StackPanel>
+          </Border>
+          <Border IsVisible="{Binding SidebarCollapsed}" Background="{DynamicResource TintBrush}" CornerRadius="8" Padding="4,12" ToolTip.Tip="{Binding MemoryUsage}"><TextBlock Text="{Binding MemoryTotal}" HorizontalAlignment="Center" Classes="muted" FontSize="10" /></Border>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,8" Background="{DynamicResource SurfaceBrush}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Classes="ghost icon" Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="{Binding SidebarToggleLabel}" AutomationProperties.Name="{Binding SidebarToggleLabel}"><controls:ActionIcon Kind="{Binding SidebarIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+          <TextBlock Grid.Column="1" Text="{Binding PageTitle}" VerticalAlignment="Center" Margin="12,0" FontSize="13" />
+          <Button Grid.Column="2" Classes="ghost icon" Click="ToggleTheme" ToolTip.Tip="切换明暗主题" AutomationProperties.Name="切换明暗主题"><controls:ActionIcon x:Name="ThemeIcon" Kind="Moon" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" Margin="30,28,30,20">
+        <Grid IsVisible="{Binding IsTranslator}" RowDefinitions="Auto,Auto,*,Auto">
+          <TextBlock Text="文本翻译" Classes="heading" VerticalAlignment="Center" Margin="0,0,0,20" />
+          <Border Grid.Row="2" Classes="card" ClipToBounds="True">
+            <Grid RowDefinitions="66,*,54" ColumnDefinitions="*,1,*">
+              <Grid Margin="22,12" ColumnDefinitions="*,Auto">
+                <ComboBox ItemsSource="{Binding SourceLanguages}" SelectedItem="{Binding SourceLanguage}" BorderThickness="0" Background="Transparent" MinWidth="150" HorizontalAlignment="Left" />
+                <Button Grid.Column="1" Classes="ghost icon" Command="{Binding SwapCommand}" ToolTip.Tip="交换语言" AutomationProperties.Name="交换语言"><controls:ActionIcon Kind="Swap" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+              </Grid>
+              <Border Grid.RowSpan="3" Grid.Column="1" Background="{DynamicResource LineBrush}" />
+              <Grid Grid.Column="2" Background="{DynamicResource OutputBrush}">
+                <ComboBox Margin="22,12" ItemsSource="{Binding TargetLanguages}" SelectedItem="{Binding TargetLanguage}" BorderThickness="0" Background="Transparent" MinWidth="150" HorizontalAlignment="Left" />
+              </Grid>
+              <Border Grid.ColumnSpan="3" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource LineBrush}" />
+              <TextBox Grid.Row="1" x:Name="SourceEditor" Classes="editor" UndoLimit="20" Text="{Binding SourceText}" MaxLength="100000" PlaceholderText="输入或粘贴文本" />
+              <Grid Grid.Row="1" Grid.Column="2" Background="{DynamicResource OutputBrush}">
+                <TextBox x:Name="OutputEditor" Classes="editor" Text="{Binding TranslatedText, Mode=OneWay}" IsReadOnly="True" IsUndoEnabled="False" PlaceholderText="翻译" />
+              </Grid>
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="18,6">
+                <StackPanel Orientation="Horizontal" Spacing="2"><Button Classes="ghost icon" Click="PasteText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="粘贴" AutomationProperties.Name="粘贴"><controls:ActionIcon Kind="Paste" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Click="ImportText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="导入" AutomationProperties.Name="导入"><controls:ActionIcon Kind="Import" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Command="{Binding ClearCommand}" ToolTip.Tip="清空" AutomationProperties.Name="清空"><controls:ActionIcon Kind="Close" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button></StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding CharacterCount}" Classes="muted" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
+              </Grid>
+              <Grid Grid.Row="2" Grid.Column="2" Background="{DynamicResource OutputBrush}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="3" Margin="12,6" IsEnabled="{Binding HasTranslation}">
+                  <Button Classes="ghost icon" Click="CopyTranslation" ToolTip.Tip="复制" AutomationProperties.Name="复制"><controls:ActionIcon Kind="Copy" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Click="ExportTranslation" ToolTip.Tip="导出" AutomationProperties.Name="导出"><controls:ActionIcon Kind="Export" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="3" RowDefinitions="Auto,Auto" Margin="0,18,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button Classes="primary icon" Command="{Binding TranslationActionCommand}" ToolTip.Tip="{Binding TranslationActionLabel}" AutomationProperties.Name="{Binding TranslationActionLabel}" Width="44" Height="44"><controls:ActionIcon Kind="{Binding TranslationActionIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Grid>
+        <Grid IsVisible="{Binding IsHistory}" RowDefinitions="Auto,Auto,*">
+          <TextBlock Text="翻译记录" Classes="heading" Margin="0,0,0,20" />
+          <Border Grid.Row="1" Classes="card" CornerRadius="4" Padding="18" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto">
+              <WrapPanel Orientation="Horizontal">
+                <StackPanel Spacing="7" Margin="0,0,14,10" Width="180"><TextBlock Text="原文" FontSize="12" Classes="muted" /><TextBox Text="{Binding SourceQuery}" PlaceholderText="请输入原文" /></StackPanel>
+                <StackPanel Spacing="7" Margin="0,0,14,10" Width="180"><TextBlock Text="翻译" FontSize="12" Classes="muted" /><TextBox Text="{Binding TranslationQuery}" PlaceholderText="请输入翻译" /></StackPanel>
+                <StackPanel Spacing="7" Margin="0,0,14,0" Width="170">
+                  <TextBlock Text="目标语言" FontSize="12" Classes="muted" />
+                  <Grid>
+                    <ComboBox x:Name="HistoryLanguageFilter" ItemsSource="{Binding TargetLanguages}" SelectedItem="{Binding FilterLanguage}" PlaceholderText="全部语言" Padding="12,5,36,5" />
+                    <Button Classes="inlineClear" IsVisible="{Binding HasFilterLanguage}" Command="{Binding ClearLanguageCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,32,0" ToolTip.Tip="清空目标语言" AutomationProperties.Name="清空目标语言">
+                      <controls:ActionIcon Kind="ClearCircle" Width="18" Height="18" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                  </Grid>
+                </StackPanel>
+              </WrapPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="8" Margin="10,23,0,0"><Button Classes="primary" Command="{Binding SearchCommand}" ToolTip.Tip="查询" AutomationProperties.Name="查询"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Search" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="查询" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding ResetSearchCommand}" Classes="" ToolTip.Tip="重置" AutomationProperties.Name="重置"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Refresh" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="重置" VerticalAlignment="Center" /></StackPanel></Button></StackPanel>
+            </Grid>
+          </Border>
+          <Border Grid.Row="2" Classes="card" CornerRadius="4" Padding="16">
+            <Grid RowDefinitions="Auto,*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal" Spacing="8"><Button Command="{Binding RestoreCommand}" Classes="outlined" ToolTip.Tip="查看" AutomationProperties.Name="查看"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="View" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="查看" VerticalAlignment="Center" /></StackPanel></Button><Button Classes="danger outlined" Command="{Binding DeleteCommand}" ToolTip.Tip="删除" AutomationProperties.Name="删除"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Delete" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="删除" VerticalAlignment="Center" /></StackPanel></Button></StackPanel>
+                <Button Grid.Column="1" Classes="ghost" Command="{Binding SortCommand}" ToolTip.Tip="{Binding NextSortLabel}" AutomationProperties.Name="排序" AutomationProperties.HelpText="{Binding NextSortLabel}"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Sort" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="排序" VerticalAlignment="Center" /></StackPanel></Button>
+              </Grid>
+              <Grid Grid.Row="1">
+                <DataGrid x:Name="HistoryGrid" ItemsSource="{Binding History}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended">
+                  <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="46" CanUserResize="False">
+                      <DataGridTemplateColumn.Header><CheckBox Width="20" Height="20" MinWidth="0" Padding="0" x:CompileBindings="False" IsChecked="{Binding DataContext.AllHistorySelected, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}" IsThreeState="True" Click="SelectAllHistory" ToolTip.Tip="全选本页" AutomationProperties.Name="全选本页" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="vm:HistoryRow"><CheckBox Click="SelectHistoryRow" IsChecked="{Binding IsSelected}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="选择记录" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="原语言" Binding="{Binding SourceLanguageLabel}" Width="100" />
+                    <DataGridTextColumn Header="翻译语言" Binding="{Binding TargetLanguageLabel}" Width="100" />
+                    <DataGridTextColumn Header="原文" Binding="{Binding Preview}" Width="*" MinWidth="120" />
+                    <DataGridTextColumn Header="翻译" Binding="{Binding TranslationPreview}" Width="*" MinWidth="120" />
+                    <DataGridTextColumn Header="耗时" Binding="{Binding DurationLabel}" Width="78" />
+                    <DataGridTextColumn Header="状态" Binding="{Binding StatusLabel}" Width="72" />
+                    <DataGridTextColumn Header="翻译时间" Binding="{Binding TimeLabel}" Width="180">
+                      <DataGridTextColumn.HeaderTemplate>
+                        <DataTemplate x:CompileBindings="False">
+                          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding DataContext.SortLabel, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <controls:ActionIcon Kind="{Binding DataContext.SortIcon, RelativeSource={RelativeSource AncestorType=Window}}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </DataGridTextColumn.HeaderTemplate>
+                    </DataGridTextColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+
+              </Grid>
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,14,0,0"><TextBlock Text="{Binding PageLabel}" Classes="muted" FontSize="12" VerticalAlignment="Center" /><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"><Button Command="{Binding PreviousCommand}" Classes="outlined" ToolTip.Tip="上一页" AutomationProperties.Name="上一页"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Previous" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="上一页" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NextCommand}" Classes="outlined" ToolTip.Tip="下一页" AutomationProperties.Name="下一页"><StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><controls:ActionIcon Kind="Next" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="下一页" VerticalAlignment="Center" /></StackPanel></Button></StackPanel></Grid>
+            </Grid>
+          </Border>
+        </Grid>
+        <Grid IsVisible="{Binding IsSettings}" RowDefinitions="Auto,*,Auto">
+          <TextBlock Text="参数设置" Classes="heading" Margin="0,0,0,20" />
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16" Margin="0,0,12,0">
+              <Border Classes="card" Padding="24">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="12"><TextBlock Text="翻译模型" Classes="section" />
+                    <ComboBox x:Name="ModelSelector" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" IsEnabled="{Binding SettingsEditable}" Width="380" HorizontalAlignment="Left">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="model:TranslationModel"><StackPanel Spacing="4" Margin="0,3"><TextBlock Text="{Binding Name}" /><TextBlock Text="{Binding Summary}" Classes="muted" FontSize="11" /></StackPanel></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+
+                </Grid>
+              </Border>
+              <Border Classes="card" Padding="24" IsEnabled="{Binding SettingsEditable}">
+                <StackPanel Spacing="18">
+                  <TextBlock Text="偏好设置" Classes="section" />
+                  <Grid ColumnDefinitions="*,160"><StackPanel Spacing="5"><TextBlock Text="最近翻译记录" /><TextBlock Text="0 表示不保留" Classes="muted" FontSize="11" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding HistoryLimit}" Minimum="0" Maximum="1000" Increment="1" FormatString="0" /></Grid>
+                  <Grid ColumnDefinitions="*,160"><TextBlock Text="外观" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}" /></Grid>
+
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+          <Border Grid.Row="2" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,16,0,0"><Button Classes="primary" Command="{Binding SaveCommand}" HorizontalAlignment="Right" ToolTip.Tip="保存" AutomationProperties.Name="保存"><StackPanel Orientation="Horizontal" Spacing="8"><controls:ActionIcon Kind="Save" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="保存" VerticalAlignment="Center" /></StackPanel></Button></Border>
+        </Grid>
+      </Grid>
+    </Grid>
+
+  </Grid>
+  <controls:FeedbackPresenter x:Name="Feedback" />
+  </Grid>
+</Window>

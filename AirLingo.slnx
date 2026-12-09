@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AirLingo.Common/AirLingo.Common.csproj" />
+    <Project Path="src/AirLingo.Desktop/AirLingo.Desktop.csproj" />
+    <Project Path="src/AirLingo.Interface/AirLingo.Interface.csproj" />
+    <Project Path="src/AirLingo.Model/AirLingo.Model.csproj" />
+    <Project Path="src/AirLingo.Service/AirLingo.Service.csproj" />
+  </Folder>
+</Solution>
