@@ -1,5 +1,6 @@
 using AirLingo.Desktop.ViewModels;
 using AirLingo.Desktop.Controls;
+using Avalonia;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Avalonia.Controls;
@@ -25,6 +26,7 @@ namespace AirLingo.Desktop.Views
         public MainWindow()
         {
             InitializeComponent();
+            PageTheme.RequestedThemeVariant = ActualThemeVariant;
             DataContextChanged += (_, _) =>
             {
                 if (_subscribed != null)
@@ -41,7 +43,7 @@ namespace AirLingo.Desktop.Views
                     _subscribed.PropertyChanged += CaptureStateChanged;
                 }
             };
-            Opened += (_, _) => UpdateThemeIcon();
+            Opened += (_, _) => UpdateThemeIcon(false);
             Deactivated += (_, _) => EndShortcutRecording();
             Feedback.DialogVisibilityChanged += open => MainShell.IsEnabled = !open;
             AddHandler(KeyDownEvent, (_, e) =>
@@ -63,6 +65,7 @@ namespace AirLingo.Desktop.Views
             }, RoutingStrategies.Tunnel);
             Closed += (_, _) =>
             {
+                ThemeTransition.Clear();
                 _captureLifetime.Cancel(); _captureOperation?.Cancel();
                 if (_shortcut != null) _shortcut.Pressed -= CaptureFromShortcut;
                 Feedback.CloseDialog();
@@ -73,7 +76,11 @@ namespace AirLingo.Desktop.Views
                     _subscribed.PropertyChanged -= CaptureStateChanged;
                 }
             };
-            ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
+            ActualThemeVariantChanged += (_, _) => ChangePageTheme();
+            PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty && !IsVisible) ThemeTransition.Clear();
+            };
             AddHandler(Button.ClickEvent, AnimateButton, RoutingStrategies.Bubble, handledEventsToo: true);
             HistoryGrid.SelectionChanged += (_, _) =>
             {
@@ -156,12 +163,28 @@ namespace AirLingo.Desktop.Views
 
         private Task<bool> ConfirmDeleteAsync(int count) => Feedback.ConfirmDeleteAsync(count);
 
-        private void UpdateThemeIcon() => ThemeIcon.Kind = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "Sun" : "Moon";
+        private void UpdateThemeIcon(bool animate) => ThemeIcon.ChangeTheme(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "Sun" : "Moon", animate);
+
+        private void ChangePageTheme()
+        {
+            if (PageTheme.RequestedThemeVariant == ActualThemeVariant) return;
+            if (IsVisible && PageSurface.Bounds.Width > 0)
+            {
+                var origin = ThemeIcon.TranslatePoint(new Point(ThemeIcon.Bounds.Width / 2, ThemeIcon.Bounds.Height / 2), PageSurface)
+                    ?? new Point(PageSurface.Bounds.Width, 0);
+                try { ThemeTransition.Prepare(PageRoot, origin, RenderScaling); }
+                catch (Exception) { ThemeTransition.Clear(); } // Rendering effects must never prevent applying saved settings.
+            }
+            PageTheme.RequestedThemeVariant = ActualThemeVariant;
+            UpdateThemeIcon(IsVisible);
+            ThemeTransition.Start();
+        }
 
         private static void AnimateButton(object? sender, RoutedEventArgs e)
         {
             if (e.Source is Button button)
-                foreach (var icon in button.GetVisualDescendants().OfType<ActionIcon>()) icon.Animate();
+                foreach (var icon in button.GetVisualDescendants().OfType<ActionIcon>())
+                    if (icon.Kind is not ("Sun" or "Moon")) icon.Animate();
         }
 
         private void HistoryPointerPressed(object? sender, PointerPressedEventArgs e)

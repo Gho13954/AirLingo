@@ -7,7 +7,9 @@
     <KeyBinding Gesture="Meta+Enter" Command="{Binding TranslateCommand}" />
     <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
   </Window.KeyBindings>
-  <Grid>
+  <Grid x:Name="PageRoot">
+  <ThemeVariantScope x:Name="PageTheme">
+  <Grid x:Name="PageSurface" Background="{DynamicResource CanvasBrush}" TextElement.Foreground="{DynamicResource TextBrush}">
   <Grid x:Name="MainShell" ColumnDefinitions="Auto,*">
     <Border x:Name="Sidebar" Width="{Binding SidebarWidth}" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
       <Border.Transitions>
@@ -177,5 +179,8 @@
 
   </Grid>
   <controls:FeedbackPresenter x:Name="Feedback" />
+  </Grid>
+  </ThemeVariantScope>
+  <controls:ThemeReveal x:Name="ThemeTransition" />
   </Grid>
 </Window>

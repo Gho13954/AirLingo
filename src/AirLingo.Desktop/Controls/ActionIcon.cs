@@ -12,6 +12,7 @@ namespace AirLingo.Desktop.Controls
         public static readonly StyledProperty<string> KindProperty = AvaloniaProperty.Register<ActionIcon, string>(nameof(Kind), "Search");
         public static readonly StyledProperty<double> MotionProperty = AvaloniaProperty.Register<ActionIcon, double>(nameof(Motion));
         private CancellationTokenSource? _animation;
+        private string? _previousThemeKind;
         public string Kind { get => GetValue(KindProperty); set => SetValue(KindProperty, value); }
         public double Motion { get => GetValue(MotionProperty); set => SetValue(MotionProperty, value); }
         private static readonly Dictionary<string, Geometry> Shapes = new Dictionary<string, string>
@@ -57,6 +58,17 @@ namespace AirLingo.Desktop.Controls
             var pen = new Pen(Foreground, 1.7, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
             using (context.PushTransform(Matrix.CreateScale(Bounds.Width / 24, Bounds.Height / 24)))
             {
+                if (_previousThemeKind != null && Shapes.TryGetValue(_previousThemeKind, out var previous))
+                {
+                    double progress = Math.Clamp(Motion, 0, 1);
+                    using (context.PushOpacity(1 - progress))
+                    using (context.PushTransform(ThemeTransform(-progress * Math.PI / 2, 1 - progress * 0.2)))
+                        context.DrawGeometry(null, pen, previous);
+                    using (context.PushOpacity(progress))
+                    using (context.PushTransform(ThemeTransform((1 - progress) * Math.PI / 2, 0.8 + progress * 0.2)))
+                        context.DrawGeometry(null, pen, shape);
+                    return;
+                }
                 double pulse = Math.Sin(Math.PI * Motion);
                 var transform = Matrix.CreateTranslation(-12, -12) *
                     (Kind == "Refresh" ? Matrix.CreateRotation(Motion * 2 * Math.PI) : Matrix.CreateScale(1 + pulse * 0.08, 1 + pulse * 0.08)) * Matrix.CreateTranslation(12, 12);
@@ -69,6 +81,19 @@ namespace AirLingo.Desktop.Controls
             }
         }
 
+        private static Matrix ThemeTransform(double angle, double scale) => Matrix.CreateTranslation(-12, -12) *
+            Matrix.CreateRotation(angle) * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(12, 12);
+
+        public void ChangeTheme(string kind, bool animate)
+        {
+            if (Kind == kind) return;
+            _animation?.Cancel();
+            _animation = null;
+            _previousThemeKind = animate ? Kind : null;
+            Kind = kind;
+            if (animate) Animate();
+        }
+
         public async void Animate()
         {
             if (_animation != null) return;
@@ -78,7 +103,7 @@ namespace AirLingo.Desktop.Controls
             {
                 var animation = new Animation
                 {
-                    Duration = TimeSpan.FromMilliseconds(420), Easing = new SineEaseOut(),
+                    Duration = TimeSpan.FromMilliseconds(_previousThemeKind == null ? 420 : 280), Easing = new SineEaseOut(),
                     Children =
                     {
                         new KeyFrame { Cue = new Cue(0), Setters = { new Setter(MotionProperty, 0d) } },
@@ -88,7 +113,14 @@ namespace AirLingo.Desktop.Controls
                 await animation.RunAsync(this, pending.Token);
             }
             catch (OperationCanceledException) { }
-            finally { _animation = null; pending.Dispose(); }
+            finally
+            {
+                if (ReferenceEquals(_animation, pending))
+                {
+                    _animation = null; _previousThemeKind = null; InvalidateVisual();
+                }
+                pending.Dispose();
+            }
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
