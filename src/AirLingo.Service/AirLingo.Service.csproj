@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../AirLingo.Interface/AirLingo.Interface.csproj" />
+    <ProjectReference Include="../AirLingo.Common/AirLingo.Common.csproj" />
+  </ItemGroup>
+</Project>
