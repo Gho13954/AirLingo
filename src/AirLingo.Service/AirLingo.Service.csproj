@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <ProjectReference Include="../AirLingo.Interface/AirLingo.Interface.csproj" />
     <ProjectReference Include="../AirLingo.Common/AirLingo.Common.csproj" />
   </ItemGroup>

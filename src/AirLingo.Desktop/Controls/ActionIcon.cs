@@ -27,6 +27,7 @@ namespace AirLingo.Desktop.Controls
             ["Moon"] = "M21 13 A9 9 0 1 1 11 3 A7 7 0 0 0 21 13",
             ["Sun"] = "M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 6.5 6.5 M17.5 17.5 19 19 M19 5 17.5 6.5 M6.5 17.5 5 19",
             ["Import"] = "M12 3 V15 M7 10 12 15 17 10 M4 16 V21 H20 V16",
+            ["Screenshot"] = "M8 3 H3 V8 M16 3 H21 V8 M21 16 V21 H16 M8 21 H3 V16 M8 9 H16 M8 12 H16 M8 15 H13",
             ["Swap"] = "M3 7 H21 L17 3 M21 17 H3 L7 21",
             ["Paste"] = "M9 4 H5 V21 H19 V4 H15 M9 2 H15 V6 H9 Z",
             ["Close"] = "M6 6 18 18 M6 18 18 6",

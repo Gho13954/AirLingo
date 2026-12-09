@@ -13,7 +13,11 @@ namespace AirLingo.Service
         private async Task LoadAsync(CancellationToken token)
         {
             _settings ??= await AtomicJsonFile.ReadAsync<AppSettings>(paths.Settings, token) ?? new AppSettings();
-            _settings = _settings with { HistoryLimit = Math.Clamp(_settings.HistoryLimit, 0, 1000), ChunkSize = Math.Clamp(_settings.ChunkSize, 300, 500) };
+            _settings = _settings with
+            {
+                HistoryLimit = Math.Clamp(_settings.HistoryLimit, 0, 1000), ChunkSize = Math.Clamp(_settings.ChunkSize, 300, 500),
+                ScreenshotShortcut = string.IsNullOrWhiteSpace(_settings.ScreenshotShortcut) ? new AppSettings().ScreenshotShortcut : _settings.ScreenshotShortcut
+            };
             _history ??= (await AtomicJsonFile.ReadAsync<List<TranslationRecord>>(paths.History, token) ?? [])
                 .OrderByDescending(x => x.CreateTime).ThenByDescending(x => x.ID).Take(_settings.HistoryLimit).ToList();
         }

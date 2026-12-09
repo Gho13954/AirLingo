@@ -9,6 +9,7 @@ namespace AirLingo.Desktop
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "--ocr-worker") return AirLingo.Service.OcrRuntime.RunWorker(args[1]);
             FileStream instance;
             try
             {

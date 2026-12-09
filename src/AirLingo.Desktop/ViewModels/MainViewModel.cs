@@ -15,9 +15,11 @@ namespace AirLingo.Desktop.ViewModels
         private readonly ILocalStore _store;
         private readonly ITranslationService _translator;
         private readonly IModelRuntime _runtime;
+        private readonly IGlobalShortcut? _shortcut;
         private readonly CancellationTokenSource _lifetime = new();
         private CancellationTokenSource? _operation;
         private CancellationTokenSource? _debounce;
+        private Task? _initialization;
         private bool _initialized;
         private bool _suppressAuto;
         private bool _translating;
@@ -28,7 +30,7 @@ namespace AirLingo.Desktop.ViewModels
         private string _sourceText = "";
         private string _translatedText = "";
         private Language _sourceLanguage = Language.Find("auto");
-        private Language _targetLanguage = Language.Find("en");
+        private Language _targetLanguage = Language.Find("zh-Hans");
         private bool _busy;
         private string _status = "就绪";
         private string _memoryUsage = "";
@@ -51,10 +53,14 @@ namespace AirLingo.Desktop.ViewModels
         private int _historyPage = 1;
         private int _sortOrder = 2;
         private bool _sidebarCollapsed;
+        private string _screenshotShortcut = new AppSettings().ScreenshotShortcut;
+        private bool _screenshotBusy;
+        private bool _recordingShortcut;
 
-        public MainViewModel(ILocalStore store, ITranslationService translator, IModelRuntime runtime)
+        public MainViewModel(ILocalStore store, ITranslationService translator, IModelRuntime runtime, IGlobalShortcut? shortcut = null)
         {
             _store = store; _translator = translator; _runtime = runtime;
+            _shortcut = shortcut;
             ToggleSidebarCommand = new(() => SidebarCollapsed = !SidebarCollapsed);
             TranslateCommand = new(() => TranslateAsync(true), ReportError, () => !Busy && !string.IsNullOrWhiteSpace(SourceText));
             TranslationActionCommand = new(() =>
@@ -100,7 +106,31 @@ namespace AirLingo.Desktop.ViewModels
         public void Notify(string message, bool error = false) => NotificationRequested?.Invoke(new(message, error ? FeedbackKind.Error : FeedbackKind.Success, IsTranslator));
         public void NotifyNotice(string message) => NotificationRequested?.Invoke(new(message, FeedbackKind.Notice, IsTranslator));
         private void ShowTranslationNotice(string message, bool error = false) => NotificationRequested?.Invoke(new(message, error ? FeedbackKind.Error : FeedbackKind.Success, true));
-        public void ClearTranslation() { SourceText = ""; TranslatedText = ""; Metrics = ""; }
+        public void ClearTranslation() { _inputRevision++; SourceText = ""; TranslatedText = ""; Metrics = ""; }
+        public long InputRevision => _inputRevision;
+        public string ScreenshotShortcut
+        {
+            get => _screenshotShortcut;
+            set { if (Set(ref _screenshotShortcut, value)) Changed(nameof(ScreenshotShortcutLabel)); }
+        }
+        public bool RecordingShortcut { get => _recordingShortcut; set { if (Set(ref _recordingShortcut, value)) Changed(nameof(ScreenshotShortcutLabel)); } }
+        public string ScreenshotShortcutLabel => RecordingShortcut ? "请按快捷键" : ScreenshotShortcut.Replace("Meta", "Command").Replace("Control", "Ctrl").Replace("+", " + ");
+        public bool ScreenshotBusy
+        {
+            get => _screenshotBusy;
+            set { if (Set(ref _screenshotBusy, value)) Changed(nameof(CanCapture)); }
+        }
+        public bool CanCapture => !ScreenshotBusy && (!Busy || _translating);
+        public bool ApplyRecognizedText(string text, long revision)
+        {
+            if (revision != _inputRevision || string.IsNullOrWhiteSpace(text)) return false;
+            _suppressAuto = true;
+            SourceLanguage = Language.Find("auto"); SourceText = text; Page = 0;
+            _suppressAuto = false;
+            ScheduleTranslation();
+            Notify("已识别文字");
+            return true;
+        }
         public ActionCommand ClearLanguageCommand { get; }
         public IReadOnlyList<TranslationModel> Models => TranslationModel.All;
         public TranslationModel AppliedModel => TranslationModel.Find(_settings.ModelID);
@@ -123,6 +153,7 @@ namespace AirLingo.Desktop.ViewModels
         {
             SelectedModel = TranslationModel.Find(settings.ModelID);
             HistoryLimit = settings.HistoryLimit;
+            ScreenshotShortcut = settings.ScreenshotShortcut;
             ThemeIndex = settings.Theme == "Light" ? 1 : settings.Theme == "Dark" ? 2 : 0;
         }
         private async Task RefreshSettingsAsync(int visit)
@@ -166,6 +197,7 @@ namespace AirLingo.Desktop.ViewModels
             }
         }
         public string PageTitle => Page == 0 ? "翻译" : Page == 1 ? "记录" : "设置";
+        public string AppVersion => typeof(MainViewModel).Assembly.GetName().Version!.ToString(3);
         public bool IsTranslator => Page == 0;
         public bool IsHistory => Page == 1;
         public bool IsSettings => Page == 2;
@@ -175,7 +207,7 @@ namespace AirLingo.Desktop.ViewModels
         public string CharacterCount => $"{SourceText.EnumerateRunes().Count():N0} 字符";
         public Language SourceLanguage { get => _sourceLanguage; set { if (value != null && Set(ref _sourceLanguage, value)) { SwapCommand.Refresh(); ScheduleTranslation(); } } }
         public Language TargetLanguage { get => _targetLanguage; set { if (value != null && Set(ref _targetLanguage, value)) ScheduleTranslation(); } }
-        public bool Busy { get => _busy; private set { if (Set(ref _busy, value)) { Changed(nameof(IsIdle)); Changed(nameof(SettingsEditable)); Changed(nameof(TranslationActionIcon)); Changed(nameof(TranslationActionLabel)); RefreshCommands(); } } }
+        public bool Busy { get => _busy; private set { if (Set(ref _busy, value)) { Changed(nameof(IsIdle)); Changed(nameof(CanCapture)); Changed(nameof(SettingsEditable)); Changed(nameof(TranslationActionIcon)); Changed(nameof(TranslationActionLabel)); RefreshCommands(); } } }
         public bool IsIdle => !Busy;
         public string MemoryTotal { get => _memoryTotal; set => Set(ref _memoryTotal, value); }
         public string MemoryUsage { get => _memoryUsage; set => Set(ref _memoryUsage, value); }
@@ -209,12 +241,16 @@ namespace AirLingo.Desktop.ViewModels
         public string SortIcon => _sortOrder == 1 ? "SortAscending" : "SortDescending";
         public bool HasHistory => History.Count > 0;
 
-        public async Task InitializeAsync()
+        public Task InitializeAsync() => _initialization ??= InitializeCoreAsync();
+
+        private async Task InitializeCoreAsync()
         {
             try
             {
                 _settings = (await _store.GetSettingsAsync(_lifetime.Token)) with { ChunkSize = 400 };
                 PopulateSettings(_settings);
+                try { using var registration = _shortcut?.Prepare(_settings.ScreenshotShortcut); registration?.Commit(); }
+                catch (Exception error) { ReportError(error); }
                 ApplyTheme();
                 ChunkSize = _settings.ChunkSize;
                 Changed(nameof(AppliedModel));
@@ -234,7 +270,7 @@ namespace AirLingo.Desktop.ViewModels
         private AppSettings ReadSettings() => _settings with
         {
             ModelID = SelectedModel.ID, HistoryLimit = HistoryLimit, ChunkSize = 400, Theme = Themes.ElementAtOrDefault(ThemeIndex) == "浅色" ? "Light" : ThemeIndex == 2 ? "Dark" : "System",
-            SourceLanguage = SourceLanguage.Code, TargetLanguage = TargetLanguage.Code
+            SourceLanguage = SourceLanguage.Code, TargetLanguage = TargetLanguage.Code, ScreenshotShortcut = ScreenshotShortcut
         };
 
         private async Task SaveExclusiveAsync()
@@ -246,6 +282,7 @@ namespace AirLingo.Desktop.ViewModels
             BeginOperation();
             try
             {
+                using var shortcutChange = _shortcut?.Prepare(settings.ScreenshotShortcut);
                 // Validation/switching happens only after an explicit save. Neither backend
                 // loads weights here; the chosen backend starts on the next translation.
                 await _runtime.EnsureReadyAsync(settings, _operation!.Token);
@@ -256,6 +293,7 @@ namespace AirLingo.Desktop.ViewModels
                     throw;
                 }
                 _settings = settings;
+                shortcutChange?.Commit();
                 ApplyTheme();
                 Changed(nameof(AppliedModel));
                 if (modelChanged) ModelStatus = "待机";
@@ -390,8 +428,8 @@ namespace AirLingo.Desktop.ViewModels
 
         private void ScheduleTranslation()
         {
-            if (!_initialized || _suppressAuto) return;
             _inputRevision++;
+            if (!_initialized || _suppressAuto) return;
             _debounce?.Cancel();
             if (_translating) _operation?.Cancel();
             TranslatedText = "";
@@ -435,7 +473,7 @@ namespace AirLingo.Desktop.ViewModels
         private void ResetTranslationLanguages()
         {
             SourceLanguage = Language.Find("auto");
-            TargetLanguage = Language.Find("en");
+            TargetLanguage = Language.Find("zh-Hans");
         }
 
         private void ResetHistoryQuery()

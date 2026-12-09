@@ -68,7 +68,7 @@
                 <TextBox x:Name="OutputEditor" Classes="editor" Text="{Binding TranslatedText, Mode=OneWay}" IsReadOnly="True" IsUndoEnabled="False" PlaceholderText="翻译" />
               </Grid>
               <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="18,6">
-                <StackPanel Orientation="Horizontal" Spacing="2"><Button Classes="ghost icon" Click="PasteText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="粘贴" AutomationProperties.Name="粘贴"><controls:ActionIcon Kind="Paste" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Click="ImportText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="导入" AutomationProperties.Name="导入"><controls:ActionIcon Kind="Import" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Command="{Binding ClearCommand}" ToolTip.Tip="清空" AutomationProperties.Name="清空"><controls:ActionIcon Kind="Close" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="2"><Button Classes="ghost icon" Click="PasteText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="粘贴" AutomationProperties.Name="粘贴"><controls:ActionIcon Kind="Paste" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Click="ImportText" IsEnabled="{Binding IsIdle}" ToolTip.Tip="导入" AutomationProperties.Name="导入"><controls:ActionIcon Kind="Import" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button x:Name="ScreenshotButton" Classes="ghost icon" Click="CaptureText" IsEnabled="{Binding CanCapture}" ToolTip.Tip="截图" AutomationProperties.Name="截图"><controls:ActionIcon Kind="Screenshot" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button><Button Classes="ghost icon" Command="{Binding ClearCommand}" ToolTip.Tip="清空" AutomationProperties.Name="清空"><controls:ActionIcon Kind="Close" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button></StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding CharacterCount}" Classes="muted" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
               </Grid>
               <Grid Grid.Row="2" Grid.Column="2" Background="{DynamicResource OutputBrush}">
@@ -144,7 +144,10 @@
           </Border>
         </Grid>
         <Grid IsVisible="{Binding IsSettings}" RowDefinitions="Auto,*,Auto">
-          <TextBlock Text="参数设置" Classes="heading" Margin="0,0,0,20" />
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+            <TextBlock Text="参数设置" Classes="heading" />
+            <TextBlock x:Name="AppVersionText" Grid.Column="1" Text="{Binding AppVersion}" Classes="muted" FontSize="12" VerticalAlignment="Center" ToolTip.Tip="版本号" />
+          </Grid>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="16" Margin="0,0,12,0">
               <Border Classes="card" Padding="24">
@@ -160,6 +163,7 @@
                 <StackPanel Spacing="18">
                   <TextBlock Text="偏好设置" Classes="section" />
                   <Grid ColumnDefinitions="*,160"><StackPanel Spacing="5"><TextBlock Text="最近翻译记录" /><TextBlock Text="0 表示不保留" Classes="muted" FontSize="11" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding HistoryLimit}" Minimum="0" Maximum="1000" Increment="1" FormatString="0" /></Grid>
+                  <Grid ColumnDefinitions="*,220"><TextBlock Text="截图快捷键" VerticalAlignment="Center" /><Button x:Name="ShortcutRecorder" Grid.Column="1" Classes="outlined" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ScreenshotShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="截图快捷键" /></Grid>
                   <Grid ColumnDefinitions="*,160"><TextBlock Text="外观" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}" /></Grid>
 
                 </StackPanel>

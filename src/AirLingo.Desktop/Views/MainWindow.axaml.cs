@@ -6,6 +6,9 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using AirLingo.Desktop.Services;
+using AirLingo.Interface;
+using AirLingo.Service;
 
 namespace AirLingo.Desktop.Views
 {
@@ -14,6 +17,11 @@ namespace AirLingo.Desktop.Views
         private MainViewModel ViewModel => (MainViewModel)DataContext!;
         private MainViewModel? _subscribed;
         private bool _syncSelection;
+        private readonly CancellationTokenSource _captureLifetime = new();
+        private CancellationTokenSource? _captureOperation;
+        private OcrRuntime? _ocr;
+        private IGlobalShortcut? _shortcut;
+        private bool _applyingCapture;
         public MainWindow()
         {
             InitializeComponent();
@@ -23,18 +31,31 @@ namespace AirLingo.Desktop.Views
                 {
                     _subscribed.NotificationRequested -= ShowNotification;
                     _subscribed.DeleteConfirmationRequested -= ConfirmDeleteAsync;
+                    _subscribed.PropertyChanged -= CaptureStateChanged;
                 }
                 _subscribed = DataContext as MainViewModel;
                 if (_subscribed != null)
                 {
                     _subscribed.NotificationRequested += ShowNotification;
                     _subscribed.DeleteConfirmationRequested += ConfirmDeleteAsync;
+                    _subscribed.PropertyChanged += CaptureStateChanged;
                 }
             };
             Opened += (_, _) => UpdateThemeIcon();
+            Deactivated += (_, _) => EndShortcutRecording();
             Feedback.DialogVisibilityChanged += open => MainShell.IsEnabled = !open;
             AddHandler(KeyDownEvent, (_, e) =>
             {
+                if (ViewModel.RecordingShortcut)
+                {
+                    e.Handled = true;
+                    if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
+                    if (e.Key == Key.Escape) { EndShortcutRecording(); return; }
+                    try { ViewModel.ScreenshotShortcut = ShortcutBinding.Create(e.Key, e.KeyModifiers).Value; EndShortcutRecording(); }
+                    catch (ArgumentException error) { EndShortcutRecording(); ViewModel.ReportError(error); }
+                    return;
+                }
+                if (e.Key == Key.Escape && _captureOperation != null) { _captureOperation.Cancel(); e.Handled = true; return; }
                 if (!Feedback.IsDialogOpen) return;
                 if (e.Key == Key.Escape) Feedback.CloseDialog();
                 else if (e.Key == Key.Enter && !Feedback.IsConfirmationOpen) { Feedback.CloseDialog(); e.Handled = true; }
@@ -42,11 +63,14 @@ namespace AirLingo.Desktop.Views
             }, RoutingStrategies.Tunnel);
             Closed += (_, _) =>
             {
+                _captureLifetime.Cancel(); _captureOperation?.Cancel();
+                if (_shortcut != null) _shortcut.Pressed -= CaptureFromShortcut;
                 Feedback.CloseDialog();
                 if (_subscribed != null)
                 {
                     _subscribed.NotificationRequested -= ShowNotification;
                     _subscribed.DeleteConfirmationRequested -= ConfirmDeleteAsync;
+                    _subscribed.PropertyChanged -= CaptureStateChanged;
                 }
             };
             ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
@@ -57,6 +81,71 @@ namespace AirLingo.Desktop.Views
                 foreach (var row in vm.History) row.IsSelected = HistoryGrid.SelectedItems.Contains(row);
             };
             HistoryGrid.AddHandler(PointerPressedEvent, HistoryPointerPressed, RoutingStrategies.Tunnel);
+        }
+
+        public void AttachCapture(OcrRuntime ocr, IGlobalShortcut shortcut)
+        {
+            _ocr = ocr; _shortcut = shortcut;
+            shortcut.Pressed += CaptureFromShortcut;
+        }
+
+        private void CaptureStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (!_applyingCapture && e.PropertyName is nameof(MainViewModel.SourceText) or nameof(MainViewModel.SourceLanguage) or nameof(MainViewModel.TargetLanguage))
+                _captureOperation?.Cancel();
+            if (e.PropertyName == nameof(MainViewModel.Page) && !ViewModel.IsSettings) EndShortcutRecording();
+        }
+
+        private void CaptureFromShortcut() => CaptureText(null, new RoutedEventArgs());
+        private async void CaptureText(object? sender, RoutedEventArgs e)
+        {
+            if (_ocr == null || _captureLifetime.IsCancellationRequested || Feedback.IsDialogOpen || !ViewModel.CanCapture) return;
+            using var pending = CancellationTokenSource.CreateLinkedTokenSource(_captureLifetime.Token);
+            _captureOperation = pending;
+            ViewModel.ScreenshotBusy = true;
+            long revision = ViewModel.InputRevision;
+            try
+            {
+                Feedback.CloseToast();
+                byte[]? png = await ScreenCapture.CaptureAsync(this, pending.Token);
+                ViewModel.Page = 0;
+                if (png == null || png.Length == 0) { ViewModel.NotifyNotice("取消截图"); return; }
+                string text = await _ocr.RecognizeAsync(png, pending.Token);
+                if (pending.IsCancellationRequested || revision != ViewModel.InputRevision) return;
+                if (string.IsNullOrWhiteSpace(text)) { ViewModel.NotifyNotice("未识别到文字"); return; }
+                _applyingCapture = true;
+                try { ViewModel.ApplyRecognizedText(text, revision); }
+                finally { _applyingCapture = false; }
+            }
+            catch (OperationCanceledException)
+            {
+                if (!_captureLifetime.IsCancellationRequested && revision == ViewModel.InputRevision)
+                { ScreenCapture.RestoreOwner(this, activate: true); ViewModel.Page = 0; ViewModel.NotifyNotice(pending.IsCancellationRequested ? "取消截图" : "识字超时，请缩小截图范围"); }
+            }
+            catch (Exception error)
+            {
+                if (!_captureLifetime.IsCancellationRequested)
+                {
+                    if (!IsVisible) ScreenCapture.RestoreOwner(this, activate: false);
+                    ViewModel.Page = 0;
+                    ViewModel.ReportError(error);
+                }
+            }
+            finally { _captureOperation = null; ViewModel.ScreenshotBusy = false; }
+        }
+
+        private void BeginShortcutRecording(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel.RecordingShortcut) return;
+            _shortcut?.Suspend(); ViewModel.RecordingShortcut = true;
+        }
+        private void ShortcutLostFocus(object? sender, RoutedEventArgs e) => EndShortcutRecording();
+        private void EndShortcutRecording()
+        {
+            if (DataContext is not MainViewModel vm || !vm.RecordingShortcut) return;
+            vm.RecordingShortcut = false;
+            try { _shortcut?.Resume(); }
+            catch (Exception error) { vm.ReportError(error); }
         }
 
         private void ShowNotification(FeedbackRequest request)

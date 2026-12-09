@@ -23,10 +23,18 @@ Source project: [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), [Tatoeba Cha
 
 License and copyright files shipped by these packages remain in the bundled runtime and its `site-packages/*.dist-info/` directories. Platform wheels also include their native numerical/OpenMP libraries and corresponding notices.
 
-The Windows package includes Microsoft Visual C++ redistributable DLLs in the inference runtime directory, taken from the official Microsoft x64 redistributable. These DLLs remain subject to [Microsoft's redistribution terms](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files).
+The Windows package includes Microsoft Visual C++ redistributable DLLs alongside the application and in the translation runtime directories, taken from the official Microsoft x64 redistributable. These DLLs remain subject to [Microsoft's redistribution terms](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files).
 
 ## Optional HY backend (included in the dual-model bundle)
 
 [HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF) is provided by Tencent Hunyuan, in the official Q4_K_M quantization. Built with Tencent Hunyuan. The complete Tencent HY Community License Agreement and notice are included in `offline/hunyuan/`.
 
 The bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) runtime is pinned to b13065 (MIT); its license is included alongside the model. Only the explicitly selected model is loaded for translation.
+
+## Offline screenshot recognition
+
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR): PP-OCRv5 mobile text detection/recognition and PP-LCNet text-line orientation models, Apache-2.0. The ONNX exports are pinned to [RapidOCR's v3.10.0 model assets](https://www.modelscope.cn/models/RapidAI/RapidOCR/files), with SHA-256 verification in `scripts/prepare_ocr.py`. Model weights are unchanged; AirLingo implements its own C# preprocessing, geometry and decoding using the documented PaddleOCR/RapidOCR pipeline.
+- [RapidOCR](https://github.com/RapidAI/RapidOCR): Apache-2.0. Copyright PaddlePaddle Authors and RapidOCR contributors. License copies are in `offline/ocr/`.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime), version 1.32.0: MIT. The distribution includes its license and third-party notices in `offline/ocr/`.
+
+OCR runs locally in a temporary worker process; no OCR service or runtime download is used.

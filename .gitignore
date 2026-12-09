@@ -7,3 +7,6 @@ artifacts/
 *.gguf
 *.partial
 runtime/
+__pycache__/
+*.pyc
+/tests/AirLingo.Screenshot.Tests/
