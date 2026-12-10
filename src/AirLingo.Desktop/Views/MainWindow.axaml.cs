@@ -207,6 +207,17 @@ namespace AirLingo.Desktop.Views
             catch (Exception error) { vm.ReportError(error); }
         }
 
+        private void ClearShortcut(object? sender, RoutedEventArgs e)
+        {
+            EndShortcutRecording();
+            switch ((sender as Button)?.Tag)
+            {
+                case "Screenshot": ViewModel.ScreenshotShortcut = ""; break;
+                case "Hide": ViewModel.MinimizeShortcut = ""; break;
+                case "Show": ViewModel.ShowShortcut = ""; break;
+            }
+        }
+
         private void ShowNotification(FeedbackRequest request)
         {
             if (request.IsToast && !ViewModel.IsTranslator && !ViewModel.IsVoice) return;
