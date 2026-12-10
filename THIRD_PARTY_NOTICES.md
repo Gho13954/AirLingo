@@ -38,3 +38,13 @@ The bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) runtime is pinned
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime), version 1.32.0: MIT. The distribution includes its license and third-party notices in `offline/ocr/`.
 
 OCR runs locally in a temporary worker process; no OCR service or runtime download is used.
+
+## Offline speech recognition
+
+- [SenseVoice-Small](https://github.com/QwenAudio/SenseVoice), by the SenseVoice/FunAudioLLM authors: the INT8 ONNX export by the sherpa-onnx contributors is pinned to [revision 2365baeacb507f821a0c8120fcee3d484dba7a07](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07). AirLingo does not train or modify these weights. The FunASR model license is included as `offline/models/speech/SenseVoice-LICENSE`.
+- [Silero VAD](https://github.com/snakers4/silero-vad): MIT. Model and license are included in `offline/models/speech/`; both recognition and VAD resources are SHA-256 checked by `prepare_speech.py` and `publish.py`.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.3 (including sherpa-onnx-core): Apache-2.0. Uses ONNX Runtime (MIT) and Kaldi-native-fbank (Apache-2.0).
+- [PyAV](https://github.com/PyAV-Org/PyAV) 19.0.2: BSD-3-Clause. Its platform wheels include shared FFmpeg 9.0.2 libraries (LGPL-3.0-or-later) and codec dependencies. Upstream build sources and dependency licenses: [pyav-ffmpeg](https://github.com/PyAV-Org/pyav-ffmpeg). These are dynamically linked libraries in the runtime; replacement with compatible libraries is permitted for debugging modifications under their license.
+- [python-sounddevice](https://github.com/spatialaudio/python-sounddevice) 0.5.6: MIT, including PortAudio (MIT). CFFI 2.1.1: MIT; pycparser 2.23: BSD-3-Clause. Their copyright/license files remain in the runtime package directories.
+
+Speech uses the shared Python runtime and a separate short-lived worker. Microphone capture opens an input stream only; audio/video imports decode only their first audio track. No cloud recognition service is used.

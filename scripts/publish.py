@@ -23,6 +23,15 @@ assets = args.offline_assets.resolve()
 ocr = ROOT / "artifacts/ocr-assets"
 sys.path.insert(0, str(ROOT / "scripts"))
 from prepare_ocr import MODELS as OCR_MODELS
+from prepare_speech import RESOURCES as SPEECH_RESOURCES, PACKAGES as SPEECH_PACKAGES
+speech = ROOT / "artifacts/speech-assets"
+for name, (_, expected) in SPEECH_RESOURCES.items():
+    file = speech / name
+    if not file.exists():
+        sys.exit("Run scripts/prepare_speech.py " + args.rid + " before publishing.")
+    with file.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+            sys.exit("Speech resource SHA-256 mismatch: " + name)
 for name, (_, expected) in OCR_MODELS.items():
     file = ocr / name
     if not file.exists():
@@ -48,6 +57,11 @@ runtime = assets / "runtime" / args.rid
 python = runtime / ("python.exe" if args.rid == "win-x64" else "bin/python3.12")
 if not python.exists():
     sys.exit("Run scripts/prepare_runtime.py " + args.rid)
+packages = runtime / ("Lib/site-packages" if args.rid == "win-x64" else "lib/python3.12/site-packages")
+for package in SPEECH_PACKAGES:
+    name, version = package.split("==")
+    if not (packages / (name.replace("-", "_") + "-" + version + ".dist-info")).exists():
+        sys.exit("Run scripts/prepare_speech.py " + args.rid + ": missing " + package)
 if args.rid == "win-x64" and not (runtime / "msvcp140.dll").exists():
     sys.exit("Bundle the Microsoft Visual C++ app-local runtime with scripts/prepare_windows_vcrt.py.")
 hy = ROOT / "artifacts/hy-assets"
@@ -81,6 +95,12 @@ for pair in ["zh-en", "en-zh", "ja-en", "en-ja"]:
 shutil.copytree(runtime, destination / "runtime", symlinks=True,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "include", "share", "idlelib", "tkinter", "_tkinter*", "tcl*", "tk*"))
 shutil.copy2(ROOT / "src/AirLingo.Inference/worker.py", destination / "worker.py")
+shutil.copy2(ROOT / "src/AirLingo.Inference/speech_worker.py", destination / "speech_worker.py")
+shutil.copy2(ROOT / "src/AirLingo.Inference/speech_cpu.config", destination / "speech_cpu.config")
+speech_destination = destination / "models/speech"
+speech_destination.mkdir(parents=True, exist_ok=True)
+for name in SPEECH_RESOURCES:
+    shutil.copy2(speech / name, speech_destination / name)
 shutil.copy2(manifest, destination / manifest.name)
 shutil.copytree(hy_runtime, destination / "hunyuan/runtime", symlinks=True)
 shutil.copy2(hy_model, destination / "hunyuan" / hy_model.name)
@@ -100,7 +120,8 @@ if args.rid.startswith("osx-"):
         plistlib.dump({"CFBundleName": "AirLingo", "CFBundleDisplayName": "AirLingo", "CFBundleExecutable": "AirLingo",
                       "CFBundleIdentifier": "io.airlingo.desktop", "CFBundleVersion": VERSION, "CFBundleShortVersionString": VERSION,
                       "CFBundlePackageType": "APPL", "CFBundleIconFile": "airlingo.icns", "NSHighResolutionCapable": True,
-                      "LSMinimumSystemVersion": "14.0"}, stream)
+                      "LSMinimumSystemVersion": "14.0",
+                      "NSMicrophoneUsageDescription": "使用麦克风在本机离线识别语音，不采集系统声音。"}, stream)
     if sys.platform == "darwin":
         from sign_macos import sign_bundle
         sign_bundle(bundle)
@@ -127,10 +148,12 @@ if build.parent.exists() and not any(build.parent.iterdir()):
 
 保留完整应用目录即可使用，无需安装运行环境或下载模型。
 输入停顿后自动翻译；点击导入右侧的截图按钮可框选识字翻译。
+文本页可拖入 TXT、Markdown 文件；语音页可导入音视频或使用麦克风，停顿后分段显示文字，并可转到翻译。
+语音固定使用内置 SenseVoice-Small，默认简体中文；首次录音需允许麦克风访问。
 截图快捷键：Mac `Command + F3`，Windows `Ctrl + F3`；Mac 功能键模式可能需同时按 Fn，首次截图需允许屏幕录制。
 
 模型、快捷键和外观均在设置中保存后生效，无需重启。
-只加载当前翻译模型，空闲 30 秒释放；OCR 识字结束即释放。
+只加载当前翻译模型，空闲 30 秒释放；OCR 识字结束即释放，语音任务结束后释放识别模型。
 默认保留最近 10 条记录，可配置。第三方授权随应用附带。
 """, encoding="utf-8")
 print(final)
