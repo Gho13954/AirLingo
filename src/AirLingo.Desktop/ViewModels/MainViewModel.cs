@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Threading.Channels;
 using AirLingo.Interface;
+using AirLingo.Desktop.Services;
 using AirLingo.Model.Dto;
 using AirLingo.Model.Entity;
 using Avalonia;
@@ -56,6 +57,9 @@ namespace AirLingo.Desktop.ViewModels
         private string _screenshotShortcut = new AppSettings().ScreenshotShortcut;
         private bool _screenshotBusy;
         private bool _recordingShortcut;
+        private string _minimizeShortcut = "Escape";
+        private bool _recordingMinimizeShortcut;
+        public ShortcutBinding AppliedMinimizeShortcut { get; private set; } = ShortcutBinding.Parse("Escape", allowEscape: true);
 
         public MainViewModel(ILocalStore store, ITranslationService translator, IModelRuntime runtime, IGlobalShortcut? shortcut = null, ISpeechRuntime? speech = null)
         {
@@ -126,6 +130,13 @@ namespace AirLingo.Desktop.ViewModels
         }
         public bool RecordingShortcut { get => _recordingShortcut; set { if (Set(ref _recordingShortcut, value)) Changed(nameof(ScreenshotShortcutLabel)); } }
         public string ScreenshotShortcutLabel => RecordingShortcut ? "请按快捷键" : ScreenshotShortcut.Replace("Meta", "Command").Replace("Control", "Ctrl").Replace("+", " + ");
+        public string MinimizeShortcut
+        {
+            get => _minimizeShortcut;
+            set { if (Set(ref _minimizeShortcut, value)) Changed(nameof(MinimizeShortcutLabel)); }
+        }
+        public bool RecordingMinimizeShortcut { get => _recordingMinimizeShortcut; set { if (Set(ref _recordingMinimizeShortcut, value)) Changed(nameof(MinimizeShortcutLabel)); } }
+        public string MinimizeShortcutLabel => RecordingMinimizeShortcut ? "请按快捷键" : MinimizeShortcut.Replace("Meta", "Command").Replace("Control", "Ctrl").Replace("Escape", "Esc").Replace("+", " + ");
         public bool ScreenshotBusy
         {
             get => _screenshotBusy;
@@ -165,6 +176,7 @@ namespace AirLingo.Desktop.ViewModels
             SelectedModel = TranslationModel.Find(settings.ModelID);
             HistoryLimit = settings.HistoryLimit;
             ScreenshotShortcut = settings.ScreenshotShortcut;
+            MinimizeShortcut = settings.MinimizeShortcut;
             ThemeIndex = settings.Theme == "Light" ? 1 : settings.Theme == "Dark" ? 2 : 0;
         }
         private async Task RefreshSettingsAsync(int visit)
@@ -260,6 +272,8 @@ namespace AirLingo.Desktop.ViewModels
             try
             {
                 _settings = (await _store.GetSettingsAsync(_lifetime.Token)) with { ChunkSize = 400 };
+                try { AppliedMinimizeShortcut = ShortcutBinding.Parse(_settings.MinimizeShortcut, allowEscape: true); }
+                catch (ArgumentException) { _settings = _settings with { MinimizeShortcut = "Escape" }; }
                 PopulateSettings(_settings);
                 try { using var registration = _shortcut?.Prepare(_settings.ScreenshotShortcut); registration?.Commit(); }
                 catch (Exception error) { ReportError(error); }
@@ -282,7 +296,8 @@ namespace AirLingo.Desktop.ViewModels
         private AppSettings ReadSettings() => _settings with
         {
             ModelID = SelectedModel.ID, HistoryLimit = HistoryLimit, ChunkSize = 400, Theme = Themes.ElementAtOrDefault(ThemeIndex) == "浅色" ? "Light" : ThemeIndex == 2 ? "Dark" : "System",
-            SourceLanguage = SourceLanguage.Code, TargetLanguage = TargetLanguage.Code, ScreenshotShortcut = ScreenshotShortcut
+            SourceLanguage = SourceLanguage.Code, TargetLanguage = TargetLanguage.Code, ScreenshotShortcut = ScreenshotShortcut,
+            MinimizeShortcut = MinimizeShortcut
         };
 
         private async Task SaveExclusiveAsync()
@@ -290,6 +305,9 @@ namespace AirLingo.Desktop.ViewModels
             _debounce?.Cancel();
             var previous = _settings;
             var settings = ReadSettings();
+            var minimizeBinding = ShortcutBinding.Parse(settings.MinimizeShortcut, allowEscape: true);
+            if (minimizeBinding == ShortcutBinding.Parse(settings.ScreenshotShortcut))
+                throw new ArgumentException("最小化快捷键不能与截图快捷键相同，请换一个组合。");
             bool modelChanged = previous.ModelID != settings.ModelID;
             BeginOperation();
             try
@@ -305,6 +323,7 @@ namespace AirLingo.Desktop.ViewModels
                     throw;
                 }
                 _settings = settings;
+                AppliedMinimizeShortcut = minimizeBinding;
                 shortcutChange?.Commit();
                 ApplyTheme();
                 Changed(nameof(AppliedModel));

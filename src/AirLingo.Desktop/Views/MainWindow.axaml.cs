@@ -56,12 +56,19 @@ namespace AirLingo.Desktop.Views
             Feedback.DialogVisibilityChanged += open => MainShell.IsEnabled = !open;
             AddHandler(KeyDownEvent, (_, e) =>
             {
-                if (ViewModel.RecordingShortcut)
+                if (DataContext is not MainViewModel vm) return;
+                if (vm.RecordingShortcut || vm.RecordingMinimizeShortcut)
                 {
                     e.Handled = true;
                     if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
-                    if (e.Key == Key.Escape) { EndShortcutRecording(); return; }
-                    try { ViewModel.ScreenshotShortcut = ShortcutBinding.Create(e.Key, e.KeyModifiers).Value; EndShortcutRecording(); }
+                    if (e.Key == Key.Escape && !vm.RecordingMinimizeShortcut) { EndShortcutRecording(); return; }
+                    try
+                    {
+                        var binding = ShortcutBinding.Create(e.Key, e.KeyModifiers, allowEscape: vm.RecordingMinimizeShortcut);
+                        if (vm.RecordingMinimizeShortcut) vm.MinimizeShortcut = binding.Value;
+                        else vm.ScreenshotShortcut = binding.Value;
+                        EndShortcutRecording();
+                    }
                     catch (ArgumentException error) { EndShortcutRecording(); ViewModel.ReportError(error); }
                     return;
                 }
@@ -71,6 +78,16 @@ namespace AirLingo.Desktop.Views
                 else if (e.Key == Key.Enter && !Feedback.IsConfirmationOpen) { Feedback.CloseDialog(); e.Handled = true; }
                 if (e.Key == Key.Escape || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)) e.Handled = true;
             }, RoutingStrategies.Tunnel);
+            // Bubble after controls: Escape closes an open dropdown before minimizing.
+            AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (DataContext is not MainViewModel vm || vm.RecordingShortcut || vm.RecordingMinimizeShortcut ||
+                    Feedback.IsDialogOpen || _captureOperation != null) return;
+                var binding = vm.AppliedMinimizeShortcut;
+                if (e.Key != binding.Key || e.KeyModifiers != binding.Modifiers) return;
+                WindowState = WindowState.Minimized;
+                e.Handled = true;
+            }, RoutingStrategies.Bubble);
             Closed += (_, _) =>
             {
                 ThemeTransition.Clear();
@@ -151,14 +168,16 @@ namespace AirLingo.Desktop.Views
 
         private void BeginShortcutRecording(object? sender, RoutedEventArgs e)
         {
-            if (ViewModel.RecordingShortcut) return;
-            _shortcut?.Suspend(); ViewModel.RecordingShortcut = true;
+            if (ViewModel.RecordingShortcut || ViewModel.RecordingMinimizeShortcut) return;
+            _shortcut?.Suspend();
+            if (ReferenceEquals(sender, MinimizeShortcutRecorder)) ViewModel.RecordingMinimizeShortcut = true;
+            else ViewModel.RecordingShortcut = true;
         }
         private void ShortcutLostFocus(object? sender, RoutedEventArgs e) => EndShortcutRecording();
         private void EndShortcutRecording()
         {
-            if (DataContext is not MainViewModel vm || !vm.RecordingShortcut) return;
-            vm.RecordingShortcut = false;
+            if (DataContext is not MainViewModel vm || (!vm.RecordingShortcut && !vm.RecordingMinimizeShortcut)) return;
+            vm.RecordingShortcut = false; vm.RecordingMinimizeShortcut = false;
             try { _shortcut?.Resume(); }
             catch (Exception error) { vm.ReportError(error); }
         }

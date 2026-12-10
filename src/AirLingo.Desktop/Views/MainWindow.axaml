@@ -5,7 +5,6 @@
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TranslateCommand}" />
     <KeyBinding Gesture="Meta+Enter" Command="{Binding TranslateCommand}" />
-    <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
   </Window.KeyBindings>
   <Grid x:Name="PageRoot">
   <ThemeVariantScope x:Name="PageTheme">
@@ -201,6 +200,7 @@
                   <TextBlock Text="偏好设置" Classes="section" />
                   <Grid ColumnDefinitions="*,160"><StackPanel Spacing="5"><TextBlock Text="最近翻译记录" /><TextBlock Text="0 表示不保留" Classes="muted" FontSize="11" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding HistoryLimit}" Minimum="0" Maximum="1000" Increment="1" FormatString="0" /></Grid>
                   <Grid ColumnDefinitions="*,220"><TextBlock Text="截图快捷键" VerticalAlignment="Center" /><Button x:Name="ShortcutRecorder" Grid.Column="1" Classes="outlined" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ScreenshotShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="截图快捷键" /></Grid>
+                  <Grid ColumnDefinitions="*,220"><StackPanel Spacing="5"><TextBlock Text="最小化快捷键" /><TextBlock Text="仅在应用窗口内生效" Classes="muted" FontSize="11" /></StackPanel><Button x:Name="MinimizeShortcutRecorder" Grid.Column="1" Classes="outlined" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding MinimizeShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="最小化快捷键" /></Grid>
                   <Grid ColumnDefinitions="*,160"><TextBlock Text="外观" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}" /></Grid>
 
                 </StackPanel>
