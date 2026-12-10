@@ -93,7 +93,7 @@
         </Grid>
         <Grid x:Name="VoicePanel" IsVisible="{Binding IsVoice}" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
           <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
-            <TextBlock Text="语音转文字" Classes="heading" />
+            <TextBlock Text="语音转字" Classes="heading" />
             <TextBlock Grid.Column="1" Text="SenseVoice-Small" Classes="muted" FontSize="12" VerticalAlignment="Center" />
           </Grid>
           <Border Grid.Row="1" Classes="card" Padding="18" Margin="0,0,0,12">
