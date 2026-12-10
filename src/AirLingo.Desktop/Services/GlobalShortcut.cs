@@ -9,19 +9,21 @@ namespace AirLingo.Desktop.Services
     public sealed class GlobalShortcut : IGlobalShortcut
     {
         private readonly Window _window;
+        private readonly string _name;
         private readonly EventCallback _macCallback;
         private IntPtr _handler;
         private Registration? _current;
         private string? _suspended;
-        private int _nextID = 100;
+        private static int _nextID = 100;
         private long _lastPressed;
         private bool _disposed;
         private bool _keyHeld;
         public event Action? Pressed;
 
-        public GlobalShortcut(Window window)
+        public GlobalShortcut(Window window, string name = "截图")
         {
             _window = window;
+            _name = name;
             _macCallback = MacEvent;
             if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(window, WindowMessage);
         }
@@ -29,10 +31,59 @@ namespace AirLingo.Desktop.Services
         public IShortcutChange Prepare(string shortcut)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            if (string.IsNullOrWhiteSpace(shortcut))
+                return new Change(() => { _current?.Dispose(); _current = null; _suspended = null; _keyHeld = false; }, null);
             var binding = ShortcutBinding.Parse(shortcut);
             if (_current?.Value == binding.Value) return new Change(null, null);
             var next = Register(binding);
             return new Change(() => { _current?.Dispose(); _current = next; _suspended = null; _keyHeld = false; }, next.Dispose);
+        }
+
+        public static IShortcutChange PreparePair(IGlobalShortcut? first, string firstValue, IGlobalShortcut? second, string secondValue)
+        {
+            if (first is not GlobalShortcut a || second is not GlobalShortcut b || !ReferenceEquals(a._window, b._window))
+            {
+                var firstChange = first?.Prepare(firstValue);
+                try
+                {
+                    var secondChange = second?.Prepare(secondValue);
+                    return new Change(() => { firstChange?.Commit(); secondChange?.Commit(); firstChange?.Dispose(); secondChange?.Dispose(); },
+                        () => { secondChange?.Dispose(); firstChange?.Dispose(); });
+                }
+                catch { firstChange?.Dispose(); throw; }
+            }
+            ObjectDisposedException.ThrowIf(a._disposed, a);
+            ObjectDisposedException.ThrowIf(b._disposed, b);
+            var old = new[] { a._current, b._current }.OfType<Registration>().ToArray();
+            var reserved = new List<Registration>();
+            Registration? Reserve(GlobalShortcut owner, string value)
+            {
+                if (string.IsNullOrWhiteSpace(value)) return null;
+                var binding = ShortcutBinding.Parse(value);
+                // Transfer an existing registration when exchanging actions or moving a
+                // cleared key to the other action; never unregister working keys early.
+                if (old.FirstOrDefault(x => x.Value == binding.Value) is { } existing)
+                {
+                    if (OperatingSystem.IsMacOS()) owner.EnsureMacHandler();
+                    return existing;
+                }
+                var next = owner.Register(binding); reserved.Add(next); return next;
+            }
+            try
+            {
+                var nextA = Reserve(a, firstValue);
+                var nextB = Reserve(b, secondValue);
+                if (nextA != null && ReferenceEquals(nextA, nextB)) throw new ArgumentException("截图和显示窗口不能使用相同的组合。");
+                return new Change(() =>
+                {
+                    a._current = nextA; b._current = nextB;
+                    a._suspended = b._suspended = null;
+                    a._keyHeld = b._keyHeld = false;
+                    foreach (var previous in old)
+                        if (!ReferenceEquals(previous, nextA) && !ReferenceEquals(previous, nextB)) previous.Dispose();
+                }, () => { foreach (var item in reserved) item.Dispose(); });
+            }
+            catch { foreach (var item in reserved) item.Dispose(); throw; }
         }
 
         public void Suspend()
@@ -53,7 +104,7 @@ namespace AirLingo.Desktop.Services
 
         private Registration Register(ShortcutBinding binding)
         {
-            int id = ++_nextID;
+            int id = Interlocked.Increment(ref _nextID);
             KeyModifiers m = binding.Modifiers;
             if (OperatingSystem.IsWindows())
             {
@@ -66,12 +117,7 @@ namespace AirLingo.Desktop.Services
             }
             if (OperatingSystem.IsMacOS())
             {
-                if (_handler == IntPtr.Zero)
-                {
-                    EventType[] types = [new() { Class = 0x6B657962, Kind = 5 }, new() { Class = 0x6B657962, Kind = 6 }];
-                    if (InstallEventHandler(GetApplicationEventTarget(), _macCallback, 2, types, IntPtr.Zero, out _handler) != 0)
-                        throw new InvalidOperationException("无法初始化全局截图快捷键。");
-                }
+                EnsureMacHandler();
                 uint modifiers = (m.HasFlag(KeyModifiers.Meta) ? 256u : 0) | (m.HasFlag(KeyModifiers.Control) ? 4096u : 0) |
                     (m.HasFlag(KeyModifiers.Shift) ? 512u : 0) | (m.HasFlag(KeyModifiers.Alt) ? 2048u : 0);
                 uint code = MacKeys[binding.Key];
@@ -79,10 +125,18 @@ namespace AirLingo.Desktop.Services
                     throw Conflict();
                 return new Registration(binding.Value, id, () => UnregisterEventHotKey(handle));
             }
-            throw new PlatformNotSupportedException("当前系统暂不支持全局截图快捷键。");
+            throw new PlatformNotSupportedException("当前系统暂不支持全局快捷键。");
         }
 
-        private static InvalidOperationException Conflict() => new("截图快捷键已被系统或其他程序占用，请换一个组合。");
+        private InvalidOperationException Conflict() => new($"{_name}快捷键已被系统或其他程序占用，请换一个组合。");
+
+        private void EnsureMacHandler()
+        {
+            if (_handler != IntPtr.Zero) return;
+            EventType[] types = [new() { Class = 0x6B657962, Kind = 5 }, new() { Class = 0x6B657962, Kind = 6 }];
+            if (InstallEventHandler(GetApplicationEventTarget(), _macCallback, 2, types, IntPtr.Zero, out _handler) != 0)
+                throw new InvalidOperationException($"无法初始化{_name}快捷键。");
+        }
 
         private IntPtr WindowMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
@@ -92,7 +146,7 @@ namespace AirLingo.Desktop.Services
 
         private int MacEvent(IntPtr handler, IntPtr evt, IntPtr data)
         {
-            if (GetEventParameter(evt, 0x2D2D2D2D, 0x686B6964, IntPtr.Zero, (uint)Marshal.SizeOf<HotKeyID>(), IntPtr.Zero, out var id) != 0 || id.ID != _current?.ID)
+            if (GetEventParameter(evt, 0x2D2D2D2D, 0x686B6964, IntPtr.Zero, (uint)Marshal.SizeOf<HotKeyID>(), IntPtr.Zero, out var id) != 0 || id.Signature != 0x4169724C || id.ID != _current?.ID)
                 return -9874; // eventNotHandledErr
             if (GetEventKind(evt) == 6) _keyHeld = false;
             else if (!_keyHeld) { _keyHeld = true; Trigger(); }
@@ -102,9 +156,10 @@ namespace AirLingo.Desktop.Services
         private void Trigger()
         {
             long now = Environment.TickCount64;
-            if (_disposed || now - _lastPressed < 400) return;
+            int? id = _current?.ID;
+            if (_disposed || id == null || now - _lastPressed < 400) return;
             _lastPressed = now;
-            Dispatcher.UIThread.Post(() => { if (!_disposed && _suspended == null) Pressed?.Invoke(); });
+            Dispatcher.UIThread.Post(() => { if (!_disposed && _suspended == null && _current?.ID == id) Pressed?.Invoke(); });
         }
 
         public void Dispose()

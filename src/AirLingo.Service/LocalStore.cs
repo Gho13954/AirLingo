@@ -18,7 +18,8 @@ namespace AirLingo.Service
                 ModelID = TranslationModel.Find(_settings.ModelID).ID,
                 HistoryLimit = Math.Clamp(_settings.HistoryLimit, 0, 1000), ChunkSize = Math.Clamp(_settings.ChunkSize, 300, 500),
                 ScreenshotShortcut = string.IsNullOrWhiteSpace(_settings.ScreenshotShortcut) ? new AppSettings().ScreenshotShortcut : _settings.ScreenshotShortcut,
-                MinimizeShortcut = string.IsNullOrWhiteSpace(_settings.MinimizeShortcut) ? "Escape" : _settings.MinimizeShortcut
+                MinimizeShortcut = string.IsNullOrWhiteSpace(_settings.MinimizeShortcut) ? "Escape" : _settings.MinimizeShortcut,
+                ShowShortcut = string.IsNullOrWhiteSpace(_settings.ShowShortcut) ? new AppSettings().ShowShortcut : _settings.ShowShortcut
             };
             _history ??= (await AtomicJsonFile.ReadAsync<List<TranslationRecord>>(paths.History, token) ?? [])
                 .OrderByDescending(x => x.CreateTime).ThenByDescending(x => x.ID).Take(_settings.HistoryLimit).ToList();

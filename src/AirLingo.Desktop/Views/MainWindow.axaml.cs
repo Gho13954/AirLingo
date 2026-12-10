@@ -22,6 +22,7 @@ namespace AirLingo.Desktop.Views
         private CancellationTokenSource? _captureOperation;
         private OcrRuntime? _ocr;
         private IGlobalShortcut? _shortcut;
+        private IGlobalShortcut? _showShortcut;
         private bool _applyingCapture;
         private bool _importingText;
         private bool _requestingMicrophone;
@@ -57,7 +58,7 @@ namespace AirLingo.Desktop.Views
             AddHandler(KeyDownEvent, (_, e) =>
             {
                 if (DataContext is not MainViewModel vm) return;
-                if (vm.RecordingShortcut || vm.RecordingMinimizeShortcut)
+                if (vm.RecordingShortcut || vm.RecordingMinimizeShortcut || vm.RecordingShowShortcut)
                 {
                     e.Handled = true;
                     if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
@@ -66,6 +67,7 @@ namespace AirLingo.Desktop.Views
                     {
                         var binding = ShortcutBinding.Create(e.Key, e.KeyModifiers, allowEscape: vm.RecordingMinimizeShortcut);
                         if (vm.RecordingMinimizeShortcut) vm.MinimizeShortcut = binding.Value;
+                        else if (vm.RecordingShowShortcut) vm.ShowShortcut = binding.Value;
                         else vm.ScreenshotShortcut = binding.Value;
                         EndShortcutRecording();
                     }
@@ -81,11 +83,11 @@ namespace AirLingo.Desktop.Views
             // Bubble after controls: Escape closes an open dropdown before minimizing.
             AddHandler(KeyDownEvent, (_, e) =>
             {
-                if (DataContext is not MainViewModel vm || vm.RecordingShortcut || vm.RecordingMinimizeShortcut ||
+                if (DataContext is not MainViewModel vm || vm.RecordingShortcut || vm.RecordingMinimizeShortcut || vm.RecordingShowShortcut ||
                     Feedback.IsDialogOpen || _captureOperation != null) return;
                 var binding = vm.AppliedMinimizeShortcut;
-                if (e.Key != binding.Key || e.KeyModifiers != binding.Modifiers) return;
-                WindowState = WindowState.Minimized;
+                if (binding == null || e.Key != binding.Key || e.KeyModifiers != binding.Modifiers) return;
+                HideToBackground();
                 e.Handled = true;
             }, RoutingStrategies.Bubble);
             Closed += (_, _) =>
@@ -93,6 +95,7 @@ namespace AirLingo.Desktop.Views
                 ThemeTransition.Clear();
                 _captureLifetime.Cancel(); _captureOperation?.Cancel();
                 if (_shortcut != null) _shortcut.Pressed -= CaptureFromShortcut;
+                if (_showShortcut != null) _showShortcut.Pressed -= ShowInForeground;
                 Feedback.CloseDialog();
                 if (_subscribed != null)
                 {
@@ -115,11 +118,30 @@ namespace AirLingo.Desktop.Views
             HistoryGrid.AddHandler(PointerPressedEvent, HistoryPointerPressed, RoutingStrategies.Tunnel);
         }
 
-        public void AttachCapture(OcrRuntime ocr, IGlobalShortcut shortcut)
+        public void AttachCapture(OcrRuntime ocr, IGlobalShortcut shortcut, IGlobalShortcut? showShortcut = null)
         {
-            _ocr = ocr; _shortcut = shortcut;
+            _ocr = ocr; _shortcut = shortcut; _showShortcut = showShortcut;
             shortcut.Pressed += CaptureFromShortcut;
+            if (showShortcut != null) showShortcut.Pressed += ShowInForeground;
         }
+
+        public void HideToBackground()
+        {
+            EndShortcutRecording();
+            Feedback.CloseToast();
+            foreach (var control in this.GetVisualDescendants().OfType<Control>())
+                if (ToolTip.GetIsOpen(control)) ToolTip.SetIsOpen(control, false);
+            Hide();
+        }
+
+        public void ShowInForeground()
+        {
+            // Do not cover the region selector or a system capture permission dialog.
+            if (_captureOperation != null || _captureLifetime.IsCancellationRequested) return;
+            ScreenCapture.RestoreOwner(this, activate: true);
+        }
+
+        public void CaptureFromMenu() => CaptureFromShortcut();
 
         private void CaptureStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
@@ -168,17 +190,20 @@ namespace AirLingo.Desktop.Views
 
         private void BeginShortcutRecording(object? sender, RoutedEventArgs e)
         {
-            if (ViewModel.RecordingShortcut || ViewModel.RecordingMinimizeShortcut) return;
-            _shortcut?.Suspend();
+            if (ViewModel.RecordingShortcut || ViewModel.RecordingMinimizeShortcut || ViewModel.RecordingShowShortcut) return;
+            _shortcut?.Suspend(); _showShortcut?.Suspend();
             if (ReferenceEquals(sender, MinimizeShortcutRecorder)) ViewModel.RecordingMinimizeShortcut = true;
+            else if (ReferenceEquals(sender, ShowShortcutRecorder)) ViewModel.RecordingShowShortcut = true;
             else ViewModel.RecordingShortcut = true;
         }
         private void ShortcutLostFocus(object? sender, RoutedEventArgs e) => EndShortcutRecording();
         private void EndShortcutRecording()
         {
-            if (DataContext is not MainViewModel vm || (!vm.RecordingShortcut && !vm.RecordingMinimizeShortcut)) return;
-            vm.RecordingShortcut = false; vm.RecordingMinimizeShortcut = false;
+            if (DataContext is not MainViewModel vm || (!vm.RecordingShortcut && !vm.RecordingMinimizeShortcut && !vm.RecordingShowShortcut)) return;
+            vm.RecordingShortcut = false; vm.RecordingMinimizeShortcut = false; vm.RecordingShowShortcut = false;
             try { _shortcut?.Resume(); }
+            catch (Exception error) { vm.ReportError(error); }
+            try { _showShortcut?.Resume(); }
             catch (Exception error) { vm.ReportError(error); }
         }
 

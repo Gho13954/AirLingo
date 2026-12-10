@@ -36,6 +36,7 @@ namespace AirLingo.Desktop
         [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
         private static extern int CGGetActiveDisplayList(uint maxDisplays, IntPtr displays, out uint displayCount);
 
-        public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect()
+            .With(new MacOSPlatformOptions { ShowInDock = false }).LogToTrace();
     }
 }

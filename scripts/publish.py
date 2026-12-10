@@ -108,6 +108,7 @@ if args.rid.startswith("osx-"):
                       "CFBundleIdentifier": "io.airlingo.desktop", "CFBundleVersion": VERSION, "CFBundleShortVersionString": VERSION,
                       "CFBundlePackageType": "APPL", "CFBundleIconFile": "airlingo.icns", "NSHighResolutionCapable": True,
                       "LSMinimumSystemVersion": "14.0",
+                      "LSUIElement": True,
                       "NSMicrophoneUsageDescription": "使用麦克风在本机离线识别语音，不采集系统声音。"}, stream)
     if sys.platform == "darwin":
         from sign_macos import sign_bundle

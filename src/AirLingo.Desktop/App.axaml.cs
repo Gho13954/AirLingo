@@ -4,6 +4,7 @@ using AirLingo.Desktop.Views;
 using AirLingo.Service;
 using AirLingo.Desktop.Services;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
@@ -55,15 +56,19 @@ namespace AirLingo.Desktop
                 var runtime = new TranslationRuntime(paths);
                 var window = new MainWindow();
                 var shortcut = new GlobalShortcut(window);
+                var showShortcut = new GlobalShortcut(window, "显示窗口");
                 var ocr = new OcrRuntime(paths);
                 var speech = new SpeechRuntime(paths);
-                var viewModel = new MainViewModel(new LocalStore(paths), new TranslationService(runtime), runtime, shortcut, speech);
+                var viewModel = new MainViewModel(new LocalStore(paths), new TranslationService(runtime), runtime, shortcut, speech, showShortcut);
                 runtime.StatusChanged += status => Avalonia.Threading.Dispatcher.UIThread.Post(() => viewModel.ModelStatus = status);
                 window.DataContext = viewModel;
-                window.AttachCapture(ocr, shortcut);
+                window.AttachCapture(ocr, shortcut, showShortcut);
                 desktop.MainWindow = window;
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var resident = new DesktopResident(this, window, () => desktop.Shutdown());
                 var memoryTimer = Avalonia.Threading.DispatcherTimer.Run(() =>
                 {
+                    if (!window.IsVisible) return true;
                     long application = runtime.ApplicationWorkingSetBytes;
                     long model = runtime.ModelWorkingSetBytes;
                     long recognition = ocr.WorkingSetBytes;
@@ -76,7 +81,7 @@ namespace AirLingo.Desktop
                 desktop.Exit += (_, _) =>
                 {
                     if (PlatformSettings is { } settings) settings.ColorValuesChanged -= SystemColorsChanged;
-                    memoryTimer.Dispose(); shortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); speech.Dispose(); runtime.Dispose();
+                    resident.Dispose(); memoryTimer.Dispose(); shortcut.Dispose(); showShortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); speech.Dispose(); runtime.Dispose();
                 };
             }
             base.OnFrameworkInitializationCompleted();

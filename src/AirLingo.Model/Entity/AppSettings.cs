@@ -10,5 +10,6 @@ namespace AirLingo.Model.Entity
         public string TargetLanguage { get; init; } = "zh-Hans";
         public string ScreenshotShortcut { get; init; } = OperatingSystem.IsMacOS() ? "Meta+F3" : "Control+F3";
         public string MinimizeShortcut { get; init; } = "Escape";
+        public string ShowShortcut { get; init; } = OperatingSystem.IsMacOS() ? "Meta+L" : "Control+L";
     }
 }
