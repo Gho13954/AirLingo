@@ -7,7 +7,6 @@ using AirLingo.Desktop.Services;
 using AirLingo.Model.Dto;
 using AirLingo.Model.Entity;
 using Avalonia;
-using Avalonia.Styling;
 
 namespace AirLingo.Desktop.ViewModels
 {
@@ -583,7 +582,7 @@ namespace AirLingo.Desktop.ViewModels
 
         private void ApplyTheme()
         {
-            if (Application.Current != null) Application.Current.RequestedThemeVariant = _settings.Theme == "Light" ? ThemeVariant.Light : _settings.Theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Default;
+            if (Application.Current is App app) app.ApplyThemePreference(_settings.Theme);
         }
 
         public void ReportError(Exception e) { Error = e is OperationCanceledException ? "操作已取消或超时。" : e.Message; Notify(Error, true); }

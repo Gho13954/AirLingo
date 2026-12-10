@@ -6,12 +6,46 @@ using AirLingo.Desktop.Services;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace AirLingo.Desktop
 {
     public sealed partial class App : Application
     {
-        public override void Initialize() => AvaloniaXamlLoader.Load(this);
+        private string _themePreference = "System";
+
+        public override void Initialize()
+        {
+            AvaloniaXamlLoader.Load(this);
+            if (PlatformSettings is { } settings) settings.ColorValuesChanged += SystemColorsChanged;
+            ApplyThemePreference("System");
+        }
+
+        public void ApplyThemePreference(string preference)
+        {
+            _themePreference = preference;
+            // Resolve System immediately. Returning to Default in Avalonia 12.1.1
+            // clears the actual theme until the next system color notification.
+            RequestedThemeVariant = preference switch
+            {
+                "Light" => ThemeVariant.Light,
+                "Dark" => ThemeVariant.Dark,
+                _ => PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light
+            };
+        }
+
+        private void SystemColorsChanged(object? sender, PlatformColorValues e)
+        {
+            if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(RefreshSystemTheme); return; }
+            RefreshSystemTheme();
+        }
+
+        private void RefreshSystemTheme()
+        {
+            if (_themePreference == "System") ApplyThemePreference("System");
+        }
 
         public override void OnFrameworkInitializationCompleted()
         {
@@ -39,7 +73,11 @@ namespace AirLingo.Desktop
                     return true;
                 }, TimeSpan.FromSeconds(2));
                 window.Opened += async (_, _) => await viewModel.InitializeAsync();
-                desktop.Exit += (_, _) => { memoryTimer.Dispose(); shortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); speech.Dispose(); runtime.Dispose(); };
+                desktop.Exit += (_, _) =>
+                {
+                    if (PlatformSettings is { } settings) settings.ColorValuesChanged -= SystemColorsChanged;
+                    memoryTimer.Dispose(); shortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); speech.Dispose(); runtime.Dispose();
+                };
             }
             base.OnFrameworkInitializationCompleted();
         }
