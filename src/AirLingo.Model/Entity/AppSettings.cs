@@ -2,7 +2,7 @@ namespace AirLingo.Model.Entity
 {
     public sealed record AppSettings
     {
-        public string ModelID { get; init; } = "opus-mt";
+        public string ModelID { get; init; } = "hunyuan";
         public int HistoryLimit { get; init; } = 10;
         public int ChunkSize { get; init; } = 400;
         public string Theme { get; init; } = "System";

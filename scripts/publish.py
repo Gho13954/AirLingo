@@ -2,7 +2,6 @@
 """Build complete self-contained offline bundles from prepared, checksum-verified assets."""
 import argparse
 import hashlib
-import json
 import pathlib
 import plistlib
 import shutil
@@ -50,20 +49,6 @@ for name, (_, expected) in OCR_MODELS.items():
     with file.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
             sys.exit("OCR resource SHA-256 mismatch: " + name)
-manifest = assets / "models.sha256.json"
-if not manifest.exists():
-    sys.exit("Run scripts/prepare_models.py before publishing.")
-checksums = json.loads(manifest.read_text())
-for pair in ["zh-en", "en-zh", "ja-en", "en-ja"]:
-    for name in ["model.bin", "config.json", "shared_vocabulary.json", "source.spm", "target.spm", "LICENSE"]:
-        key = f"models/{pair}/{name}"
-        file = assets / key
-        if not file.exists() or key not in checksums:
-            sys.exit("Missing bundled resource or checksum: " + key)
-for name, expected in checksums.items():
-    with (assets / name).open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
-            sys.exit("Resource SHA-256 mismatch: " + name)
 runtime = assets / "runtime" / args.rid
 python = runtime / ("python.exe" if args.rid == "win-x64" else "bin/python3.12")
 if not python.exists():
@@ -97,18 +82,17 @@ shutil.copytree(ocr, destination / "ocr")
 onnx_package = pathlib.Path.home() / ".nuget/packages/microsoft.ml.onnxruntime/1.32.0"
 for name in ["LICENSE", "ThirdPartyNotices.txt"]:
     shutil.copy2(onnx_package / name, destination / "ocr" / ("ONNXRuntime-" + name))
-for pair in ["zh-en", "en-zh", "ja-en", "en-ja"]:
-    shutil.copytree(assets / "models" / pair, destination / "models" / pair)
+# Speech still uses Python, NumPy and OpenCC. Leave OPUS-only packages in the
+# development assets, but omit them (and the OPUS worker/weights) from releases.
 shutil.copytree(runtime, destination / "runtime", symlinks=True,
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "include", "share", "idlelib", "tkinter", "_tkinter*", "tcl*", "tk*"))
-shutil.copy2(ROOT / "src/AirLingo.Inference/worker.py", destination / "worker.py")
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "include", "share", "idlelib", "tkinter", "_tkinter*", "tcl*", "tk*",
+                                             "ctranslate2*", "ct2-*", "sentencepiece*", "yaml", "_yaml", "pyyaml*", "PyYAML*"))
 shutil.copy2(ROOT / "src/AirLingo.Inference/speech_worker.py", destination / "speech_worker.py")
 shutil.copy2(ROOT / "src/AirLingo.Inference/speech_cpu.config", destination / "speech_cpu.config")
 speech_destination = destination / "models/speech"
 speech_destination.mkdir(parents=True, exist_ok=True)
 for name in SPEECH_RESOURCES:
     shutil.copy2(speech / name, speech_destination / name)
-shutil.copy2(manifest, destination / manifest.name)
 if args.rid == "win-x64":
     for file in runtime.glob("*.dll"):
         if file.name.startswith(("msvcp", "vcruntime", "concrt")):

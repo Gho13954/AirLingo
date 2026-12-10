@@ -2,24 +2,15 @@
 
 AirLingo's application and business logic use C#/.NET 10 and Avalonia 12.1.1 (MIT), including Avalonia.Desktop, Avalonia.Themes.Fluent and Avalonia.Controls.DataGrid. Native rendering also uses SkiaSharp (MIT) and Skia (BSD).
 
-## Translation models
+## Retained OPUS backend source (not bundled)
 
-The bundled OPUS-MT models are by the Helsinki-NLP / OPUS-MT authors (Jörg Tiedemann, Santhosh Thottingal and contributors). AirLingo converts the original Marian weights with CTranslate2 4.9.2 to INT8, without additional training. The original model README and **CC BY 4.0** license from each source archive are distributed inside `offline/models/<pair>/`. These archive licenses are retained even where a model-hosting website lists a different license.
+The [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) backend, Python worker and resource preparation scripts remain in the source repository. The current release does not distribute OPUS model weights, CTranslate2 or SentencePiece. Prepared OPUS assets retain the original model README and CC BY 4.0 license from each source archive.
 
-- Chinese → English: [zho-eng, opus-2020-07-17](https://object.pouta.csc.fi/Tatoeba-MT-models/zho-eng/opus-2020-07-17.zip).
-- English → Chinese: [eng-zho, opus-2020-07-17](https://object.pouta.csc.fi/Tatoeba-MT-models/eng-zho/opus-2020-07-17.zip).
-- Japanese → English: [ja-en, opus-2019-12-18](https://object.pouta.csc.fi/OPUS-MT-models/ja-en/opus-2019-12-18.zip).
-- English → Japanese: [eng-jpn, opus+bt-2021-04-10](https://object.pouta.csc.fi/Tatoeba-MT-models/eng-jpn/opus+bt-2021-04-10.zip).
+## Bundled Python runtime for speech
 
-Source project: [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), [Tatoeba Challenge](https://github.com/Helsinki-NLP/Tatoeba-Challenge). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-## Bundled inference runtime
-
-- [CTranslate2](https://github.com/OpenNMT/CTranslate2), version 4.9.2: MIT.
-- [SentencePiece](https://github.com/google/sentencepiece), version 0.2.1: Apache 2.0.
 - [OpenCC Python](https://github.com/yichen0831/opencc-python), version 0.1.7: Apache 2.0. Includes OpenCC conversion dictionaries.
 - [CPython](https://www.python.org/), version 3.12.16: Python Software Foundation license; portable builds from [python-build-standalone](https://github.com/astral-sh/python-build-standalone).
-- NumPy 2.5.5: BSD-3-Clause and bundled numerical-library licenses; PyYAML 6.0.4: MIT.
+- NumPy 2.5.5: BSD-3-Clause and bundled numerical-library licenses.
 
 License and copyright files shipped by these packages remain in the bundled runtime and its `site-packages/*.dist-info/` directories. Platform wheels also include their native numerical/OpenMP libraries and corresponding notices.
 
