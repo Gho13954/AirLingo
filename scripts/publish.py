@@ -64,14 +64,6 @@ for package in SPEECH_PACKAGES:
         sys.exit("Run scripts/prepare_speech.py " + args.rid + ": missing " + package)
 if args.rid == "win-x64" and not (runtime / "msvcp140.dll").exists():
     sys.exit("Bundle the Microsoft Visual C++ app-local runtime with scripts/prepare_windows_vcrt.py.")
-hy = ROOT / "artifacts/hy-assets"
-hy_model = hy / "models/HY-MT1.5-1.8B-Q4_K_M.gguf"
-with hy_model.open("rb") as stream:
-    if hashlib.file_digest(stream, "sha256").hexdigest() != "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7":
-        sys.exit("Bundled HY model SHA-256 mismatch.")
-hy_runtime = hy / "runtime" / args.rid
-if not (hy_runtime / ("llama-server.exe" if args.rid == "win-x64" else "llama-server")).exists():
-    sys.exit("Run scripts/prepare_hunyuan.py before publishing.")
 output = args.output_root.resolve() / args.rid
 stage = output / ".staging"
 if stage.exists():
@@ -102,14 +94,9 @@ speech_destination.mkdir(parents=True, exist_ok=True)
 for name in SPEECH_RESOURCES:
     shutil.copy2(speech / name, speech_destination / name)
 shutil.copy2(manifest, destination / manifest.name)
-shutil.copytree(hy_runtime, destination / "hunyuan/runtime", symlinks=True)
-shutil.copy2(hy_model, destination / "hunyuan" / hy_model.name)
-for name in ["HY-License.txt", "llama-LICENSE", "NOTICE"]:
-    shutil.copy2(hy / name, destination / "hunyuan" / name)
 if args.rid == "win-x64":
     for file in runtime.glob("*.dll"):
         if file.name.startswith(("msvcp", "vcruntime", "concrt")):
-            shutil.copy2(file, destination / "hunyuan/runtime" / file.name)
             shutil.copy2(file, binary / file.name)  # ONNX Runtime's app-local C++ dependencies.
 shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", binary / "THIRD_PARTY_NOTICES.md")
 if args.rid.startswith("osx-"):
@@ -139,21 +126,5 @@ if build.exists():
     shutil.rmtree(build)
 if build.parent.exists() and not any(build.parent.iterdir()):
     build.parent.rmdir()
-(args.output_root / "README.md").write_text("""# AirLingo
-
-双模型离线翻译，支持简体中文、繁体中文、英语和日语。
-
-- Windows 64 位：`win-x64/AirLingo/AirLingo.exe`。
-- M 系列 Mac（macOS 14+）：`osx-arm64/AirLingo.app`。
-
-保留完整应用目录即可使用，无需安装运行环境或下载模型。
-输入停顿后自动翻译；点击导入右侧的截图按钮可框选识字翻译。
-文本页可拖入 TXT、Markdown 文件；语音页可导入音视频或使用麦克风，停顿后分段显示文字，并可转到翻译。
-语音固定使用内置 SenseVoice-Small，默认简体中文；首次录音需允许麦克风访问。
-截图快捷键：Mac `Command + F3`，Windows `Ctrl + F3`；Mac 功能键模式可能需同时按 Fn，首次截图需允许屏幕录制。
-
-模型、快捷键和外观均在设置中保存后生效，无需重启。
-只加载当前翻译模型，空闲 30 秒释放；OCR 识字结束即释放，语音任务结束后释放识别模型。
-默认保留最近 10 条记录，可配置。第三方授权随应用附带。
-""", encoding="utf-8")
+shutil.copy2(ROOT / "README.md", args.output_root / "README.md")
 print(final)

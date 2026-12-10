@@ -25,11 +25,11 @@ License and copyright files shipped by these packages remain in the bundled runt
 
 The Windows package includes Microsoft Visual C++ redistributable DLLs alongside the application and in the translation runtime directories, taken from the official Microsoft x64 redistributable. These DLLs remain subject to [Microsoft's redistribution terms](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files).
 
-## Optional HY backend (included in the dual-model bundle)
+## Retained HY backend source (not bundled in 1.1.3)
 
-[HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF) is provided by Tencent Hunyuan, in the official Q4_K_M quantization. Built with Tencent Hunyuan. The complete Tencent HY Community License Agreement and notice are included in `offline/hunyuan/`.
+[HY-MT1.5-1.8B](https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF) integration and its resource preparation script remain in the source repository. The current release does not distribute the Tencent model weights or the llama.cpp runtime. Previous dual-model releases included the complete Tencent HY Community License Agreement and notice in `offline/hunyuan/`.
 
-The bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) runtime is pinned to b13065 (MIT); its license is included alongside the model. Only the explicitly selected model is loaded for translation.
+The retained preparation script pins [llama.cpp](https://github.com/ggml-org/llama.cpp) to b13065 (MIT) and retains its license alongside prepared assets.
 
 ## Offline screenshot recognition
 

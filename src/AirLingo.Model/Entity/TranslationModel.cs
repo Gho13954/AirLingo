@@ -4,8 +4,7 @@ namespace AirLingo.Model.Entity
     {
         public static IReadOnlyList<TranslationModel> All { get; } =
         [
-            new("opus-mt", "OPUS-MT", "响应快 · 占用低"),
-            new("hunyuan", "HY-MT1.5-1.8B", "精度优 · 占用高")
+            new("opus-mt", "OPUS-MT", "响应快 · 占用低")
         ];
 
         public static TranslationModel Find(string id) => All.FirstOrDefault(x => x.ID == id) ?? All[0];
