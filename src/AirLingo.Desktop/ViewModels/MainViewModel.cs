@@ -57,10 +57,12 @@ namespace AirLingo.Desktop.ViewModels
         private bool _screenshotBusy;
         private bool _recordingShortcut;
 
-        public MainViewModel(ILocalStore store, ITranslationService translator, IModelRuntime runtime, IGlobalShortcut? shortcut = null)
+        public MainViewModel(ILocalStore store, ITranslationService translator, IModelRuntime runtime, IGlobalShortcut? shortcut = null, ISpeechRuntime? speech = null)
         {
             _store = store; _translator = translator; _runtime = runtime;
             _shortcut = shortcut;
+            Voice = new VoiceViewModel(speech);
+            Voice.NotificationRequested += request => { if (IsVoice) NotificationRequested?.Invoke(request); };
             ToggleSidebarCommand = new(() => SidebarCollapsed = !SidebarCollapsed);
             TranslateCommand = new(() => TranslateAsync(true), ReportError, () => !Busy && !string.IsNullOrWhiteSpace(SourceText));
             TranslationActionCommand = new(() =>
@@ -84,6 +86,15 @@ namespace AirLingo.Desktop.ViewModels
         }
 
         public AsyncCommand TranslateCommand { get; }
+        public VoiceViewModel Voice { get; }
+        public void TranslateVoice()
+        {
+            if (!Voice.CanUseText) return;
+            _suppressAuto = true;
+            SourceLanguage = Language.Find("auto"); SourceText = Voice.Text; Page = 0;
+            _suppressAuto = false;
+            ScheduleTranslation();
+        }
         public ActionCommand TranslationActionCommand { get; }
         public string TranslationActionIcon => Busy ? "Stop" : "Search";
         public string TranslationActionLabel => Busy ? "中止" : "翻译";
@@ -190,17 +201,18 @@ namespace AirLingo.Desktop.ViewModels
             set
             {
                 if (!Set(ref _page, value)) return;
-                Changed(nameof(IsTranslator)); Changed(nameof(IsHistory)); Changed(nameof(IsSettings)); Changed(nameof(PageTitle));
+                Changed(nameof(IsTranslator)); Changed(nameof(IsHistory)); Changed(nameof(IsSettings)); Changed(nameof(IsVoice)); Changed(nameof(PageTitle));
                 int visit = ++_settingsVisit;
                 if (IsSettings && _initialized) _ = RefreshSettingsAsync(visit);
                 else SetSettingsRefreshing(false);
             }
         }
-        public string PageTitle => Page == 0 ? "翻译" : Page == 1 ? "记录" : "设置";
+        public string PageTitle => Page == 0 ? "翻译" : Page == 1 ? "记录" : Page == 2 ? "设置" : "语音";
         public string AppVersion => typeof(MainViewModel).Assembly.GetName().Version!.ToString(3);
         public bool IsTranslator => Page == 0;
         public bool IsHistory => Page == 1;
         public bool IsSettings => Page == 2;
+        public bool IsVoice => Page == 3;
         public string SourceText { get => _sourceText; set { if (Set(ref _sourceText, value)) { Changed(nameof(CharacterCount)); TranslateCommand.Refresh(); TranslationActionCommand.Refresh(); ScheduleTranslation(); } } }
         public string TranslatedText { get => _translatedText; set { if (Set(ref _translatedText, value)) Changed(nameof(HasTranslation)); } }
         public bool HasTranslation => !string.IsNullOrEmpty(TranslatedText);
@@ -461,6 +473,7 @@ namespace AirLingo.Desktop.ViewModels
         private async Task RefreshPagesAsync()
         {
             Page = 0;
+            Voice.Reset();
             ClearTranslation();
             ResetTranslationLanguages();
             Error = ""; Progress = 0; Status = "就绪";
@@ -560,6 +573,6 @@ namespace AirLingo.Desktop.ViewModels
             TranslationActionCommand.Refresh(); TranslateCommand.Refresh(); CancelCommand.Refresh(); SwapCommand.Refresh(); ClearCommand.Refresh();
             SaveCommand.Refresh(); RestoreCommand.Refresh(); DeleteCommand.Refresh();
         }
-        public void Dispose() { _lifetime.Cancel(); _debounce?.Cancel(); _operation?.Cancel(); }
+        public void Dispose() { Voice.Dispose(); _lifetime.Cancel(); _debounce?.Cancel(); _operation?.Cancel(); }
     }
 }

@@ -24,12 +24,16 @@ namespace AirLingo.Desktop.Views
         private IGlobalShortcut? _shortcut;
         private bool _applyingCapture;
         private bool _importingText;
+        private bool _requestingMicrophone;
         public MainWindow()
         {
             InitializeComponent();
             TranslatorPanel.AddHandler(DragDrop.DragOverEvent, TextDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
             TranslatorPanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => TextDropHint.IsVisible = false);
             TranslatorPanel.AddHandler(DragDrop.DropEvent, TextDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+            VoicePanel.AddHandler(DragDrop.DragOverEvent, VoiceDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+            VoicePanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => VoiceDropHint.IsVisible = false);
+            VoicePanel.AddHandler(DragDrop.DropEvent, VoiceDrop, RoutingStrategies.Bubble, handledEventsToo: true);
             PageTheme.RequestedThemeVariant = ActualThemeVariant;
             DataContextChanged += (_, _) =>
             {
@@ -161,7 +165,7 @@ namespace AirLingo.Desktop.Views
 
         private void ShowNotification(FeedbackRequest request)
         {
-            if (request.IsToast && !ViewModel.IsTranslator) return;
+            if (request.IsToast && !ViewModel.IsTranslator && !ViewModel.IsVoice) return;
             Feedback.Show(request);
         }
 
@@ -272,6 +276,89 @@ namespace AirLingo.Desktop.Views
                 await ImportTextFileAsync(files[0]);
             }
             catch (Exception error) { ViewModel.ReportError(error); }
+        }
+
+        private void ShowVoice(object? sender, RoutedEventArgs e) => ViewModel.Page = 3;
+        private async void ToggleVoiceRecording(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel.Voice.Busy) { await ViewModel.Voice.StopAsync(); return; }
+            if (_requestingMicrophone) return;
+            _requestingMicrophone = true;
+            try
+            {
+                if (!await MicrophonePermission.EnsureAsync())
+                {
+                    ViewModel.Voice.Notify("请在系统设置的隐私与安全性中允许 AirLingo 使用麦克风。", FeedbackKind.Error);
+                    return;
+                }
+                if (_captureLifetime.IsCancellationRequested || !ViewModel.IsVoice) return;
+                await ViewModel.Voice.RunAsync(null);
+            }
+            catch (Exception error) { ViewModel.Voice.Notify(error.Message, FeedbackKind.Error); }
+            finally { _requestingMicrophone = false; }
+        }
+
+        private async void ImportVoice(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "导入音频或视频", AllowMultiple = false, FileTypeFilter = [new("音频和视频") { Patterns = SpeechRuntime.Extensions.Select(x => "*" + x).ToArray() }] });
+                if (files.Count == 0) { ViewModel.Voice.Notify("取消导入", FeedbackKind.Notice); return; }
+                await ImportVoiceFileAsync(files[0]);
+            }
+            catch (Exception error) { ViewModel.Voice.Notify(error.Message, FeedbackKind.Error); }
+        }
+        private async Task ImportVoiceFileAsync(IStorageFile file)
+        {
+            if (ViewModel.Voice.Busy || _requestingMicrophone) return;
+            if (!SpeechRuntime.Supports(file.Name)) { ViewModel.Voice.Notify("请选择音频或视频文件", FeedbackKind.Notice); return; }
+            string? path = file.TryGetLocalPath();
+            if (path == null) { ViewModel.Voice.Notify("请先将文件保存到本机后再导入", FeedbackKind.Notice); return; }
+            await ViewModel.Voice.RunAsync(path);
+        }
+        private string? VoiceDropError(IStorageItem[] files)
+        {
+            if (files.Length != 1) return "请一次拖入一个音频或视频文件";
+            if (files[0] is not IStorageFile || !SpeechRuntime.Supports(files[0].Name)) return "请拖入音频或视频文件";
+            return ViewModel.Voice.Busy || _requestingMicrophone ? "请等待当前语音任务完成" : null;
+        }
+        private void VoiceDragOver(object? sender, DragEventArgs e)
+        {
+            var files = e.DataTransfer.TryGetFiles()?.Take(2).ToArray();
+            if (files == null || files.Length == 0) return;
+            string? error = VoiceDropError(files);
+            e.Handled = true; e.DragEffects = error == null ? DragDropEffects.Copy : DragDropEffects.None;
+            VoiceDropLabel.Text = error ?? "松开以识别音频或视频"; VoiceDropHint.IsVisible = true;
+        }
+        private async void VoiceDrop(object? sender, DragEventArgs e)
+        {
+            VoiceDropHint.IsVisible = false;
+            var files = e.DataTransfer.TryGetFiles()?.Take(2).ToArray();
+            if (files == null || files.Length == 0) return;
+            e.Handled = true;
+            string? error = VoiceDropError(files);
+            if (error != null) { ViewModel.Voice.Notify(error, FeedbackKind.Notice); return; }
+            await ImportVoiceFileAsync((IStorageFile)files[0]);
+        }
+        private void ClearVoice(object? sender, RoutedEventArgs e) => ViewModel.Voice.Clear();
+        private void TranslateVoice(object? sender, RoutedEventArgs e) { ViewModel.TranslateVoice(); SourceEditor.Focus(); }
+        private async void CopyVoice(object? sender, RoutedEventArgs e)
+        {
+            try { if (Clipboard != null) { await Clipboard.SetTextAsync(ViewModel.Voice.Text); ViewModel.Voice.Notify("已复制"); } }
+            catch (Exception error) { ViewModel.Voice.Notify(error.Message, FeedbackKind.Error); }
+        }
+        private async void ExportVoice(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string text = ViewModel.Voice.Text;
+                var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "导出", SuggestedFileName = $"AirLingo-语音-{DateTime.Now:yyyyMMdd-HHmmss}.txt", DefaultExtension = "txt", FileTypeChoices = [new("文本文件") { Patterns = ["*.txt"] }] });
+                if (file == null) { ViewModel.Voice.Notify("取消导出", FeedbackKind.Notice); return; }
+                await using var stream = await file.OpenWriteAsync(); stream.SetLength(0);
+                await using var writer = new StreamWriter(stream); await writer.WriteAsync(text); await writer.FlushAsync();
+                ViewModel.Voice.Notify("导出成功");
+            }
+            catch (Exception error) { ViewModel.Voice.Notify(error.Message, FeedbackKind.Error); }
         }
 
         private string? TextDropError(IStorageItem[] files)

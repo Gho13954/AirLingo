@@ -28,6 +28,7 @@
           </Button>
           <StackPanel Spacing="7" Margin="0,34,0,0">
             <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsTranslator}" Click="ShowTranslator" ToolTip.Tip="翻译"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="Translate" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="翻译" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
+            <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsVoice}" Click="ShowVoice" ToolTip.Tip="语音"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="Microphone" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="语音" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
             <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsHistory}" Click="ShowHistory" ToolTip.Tip="记录"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="History" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="记录" VerticalAlignment="Center" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
             <Button Classes="nav" Classes.collapsed="{Binding SidebarCollapsed}" Classes.active="{Binding IsSettings}" Click="ShowSettings" ToolTip.Tip="设置"><StackPanel Orientation="Horizontal" Spacing="14"><controls:ActionIcon Kind="Settings" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="设置" VerticalAlignment="Center" IsVisible="{Binding !SidebarCollapsed}" /></StackPanel></Button>
           </StackPanel>
@@ -90,6 +91,37 @@
           <Border x:Name="TextDropHint" Grid.Row="2" IsVisible="False" IsHitTestVisible="False" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="10" Opacity="0.96">
             <TextBlock x:Name="TextDropLabel" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Text="松开以导入文本" />
           </Border>
+        </Grid>
+        <Grid x:Name="VoicePanel" IsVisible="{Binding IsVoice}" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+            <TextBlock Text="语音转文字" Classes="heading" />
+            <TextBlock Grid.Column="1" Text="SenseVoice-Small" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+          </Grid>
+          <Border Grid.Row="1" Classes="card" Padding="18" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <StackPanel Spacing="7"><TextBlock Text="识别语言" Classes="muted" FontSize="12" /><ComboBox x:Name="VoiceLanguage" ItemsSource="{Binding Voice.Languages}" SelectedItem="{Binding Voice.Language}" IsEnabled="{Binding Voice.IsIdle}" Width="170" /></StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Bottom" Margin="20,0"><TextBlock Text="{Binding Voice.Source}" TextTrimming="CharacterEllipsis" Classes="muted" FontSize="12" /><TextBlock Text="{Binding Voice.Status}" Foreground="{DynamicResource AccentBrush}" FontSize="12" /></StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                <Button Classes="outlined" Click="ImportVoice" IsEnabled="{Binding Voice.IsIdle}" ToolTip.Tip="导入音频或视频" AutomationProperties.Name="导入音频或视频"><StackPanel Orientation="Horizontal" Spacing="7"><controls:ActionIcon Kind="Import" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="导入" VerticalAlignment="Center" /></StackPanel></Button>
+                <Button x:Name="VoiceRecordButton" Classes="primary" Click="ToggleVoiceRecording" IsEnabled="{Binding Voice.CanAct}" ToolTip.Tip="{Binding Voice.ActionLabel}" AutomationProperties.Name="{Binding Voice.ActionLabel}"><StackPanel Orientation="Horizontal" Spacing="7"><controls:ActionIcon Kind="{Binding Voice.ActionIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="{Binding Voice.ActionLabel}" VerticalAlignment="Center" /></StackPanel></Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Grid.Row="2" Classes="card" ClipToBounds="True">
+            <Grid RowDefinitions="*,54">
+              <TextBox x:Name="VoiceEditor" Classes="editor" Text="{Binding Voice.Text}" IsReadOnly="{Binding Voice.Busy}" MaxLength="100000" UndoLimit="20" PlaceholderText="开始录音，或拖入音频／视频文件" />
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="18,6">
+                <TextBlock Text="{Binding Voice.CharacterCount}" Classes="muted" FontSize="11" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+                  <Button Classes="ghost icon" Click="ClearVoice" IsEnabled="{Binding Voice.CanUseText}" ToolTip.Tip="清空" AutomationProperties.Name="清空语音文字"><controls:ActionIcon Kind="Close" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+                  <Button Classes="ghost icon" Click="CopyVoice" IsEnabled="{Binding Voice.CanUseText}" ToolTip.Tip="复制" AutomationProperties.Name="复制语音文字"><controls:ActionIcon Kind="Copy" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+                  <Button Classes="ghost icon" Click="ExportVoice" IsEnabled="{Binding Voice.CanUseText}" ToolTip.Tip="导出" AutomationProperties.Name="导出语音文字"><controls:ActionIcon Kind="Export" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /></Button>
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Border>
+          <Button Grid.Row="3" Classes="primary" Click="TranslateVoice" IsEnabled="{Binding Voice.CanUseText}" HorizontalAlignment="Right" Margin="0,18,0,0" AutomationProperties.Name="翻译"><StackPanel Orientation="Horizontal" Spacing="8"><controls:ActionIcon Kind="Translate" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" /><TextBlock Text="翻译" VerticalAlignment="Center" /></StackPanel></Button>
+          <Border x:Name="VoiceDropHint" Grid.Row="2" IsVisible="False" IsHitTestVisible="False" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="10" Opacity="0.96"><TextBlock x:Name="VoiceDropLabel" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Text="松开以识别音频或视频" /></Border>
         </Grid>
         <Grid IsVisible="{Binding IsHistory}" RowDefinitions="Auto,Auto,*">
           <TextBlock Text="翻译记录" Classes="heading" Margin="0,0,0,20" />

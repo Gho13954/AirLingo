@@ -22,7 +22,8 @@ namespace AirLingo.Desktop
                 var window = new MainWindow();
                 var shortcut = new GlobalShortcut(window);
                 var ocr = new OcrRuntime(paths);
-                var viewModel = new MainViewModel(new LocalStore(paths), new TranslationService(runtime), runtime, shortcut);
+                var speech = new SpeechRuntime(paths);
+                var viewModel = new MainViewModel(new LocalStore(paths), new TranslationService(runtime), runtime, shortcut, speech);
                 runtime.StatusChanged += status => Avalonia.Threading.Dispatcher.UIThread.Post(() => viewModel.ModelStatus = status);
                 window.DataContext = viewModel;
                 window.AttachCapture(ocr, shortcut);
@@ -32,12 +33,13 @@ namespace AirLingo.Desktop
                     long application = runtime.ApplicationWorkingSetBytes;
                     long model = runtime.ModelWorkingSetBytes;
                     long recognition = ocr.WorkingSetBytes;
-                    viewModel.MemoryUsage = $"界面 {application / 1048576d:F0} MB · 模型 {model / 1048576d:F0} MB" + (recognition > 0 ? $" · 识字 {recognition / 1048576d:F0} MB" : "");
-                    viewModel.MemoryTotal = $"{(application + model + recognition) / 1048576d:F0} MB";
+                    long voice = speech.WorkingSetBytes;
+                    viewModel.MemoryUsage = $"界面 {application / 1048576d:F0} MB · 模型 {model / 1048576d:F0} MB" + (recognition > 0 ? $" · 识字 {recognition / 1048576d:F0} MB" : "") + (voice > 0 ? $" · 语音 {voice / 1048576d:F0} MB" : "");
+                    viewModel.MemoryTotal = $"{(application + model + recognition + voice) / 1048576d:F0} MB";
                     return true;
                 }, TimeSpan.FromSeconds(2));
                 window.Opened += async (_, _) => await viewModel.InitializeAsync();
-                desktop.Exit += (_, _) => { memoryTimer.Dispose(); shortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); runtime.Dispose(); };
+                desktop.Exit += (_, _) => { memoryTimer.Dispose(); shortcut.Dispose(); ocr.Dispose(); viewModel.Dispose(); speech.Dispose(); runtime.Dispose(); };
             }
             base.OnFrameworkInitializationCompleted();
         }
