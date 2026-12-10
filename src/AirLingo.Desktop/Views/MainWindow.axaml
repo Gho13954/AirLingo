@@ -52,7 +52,7 @@
         </Grid>
       </Border>
       <Grid Grid.Row="1" Margin="30,28,30,20">
-        <Grid IsVisible="{Binding IsTranslator}" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid x:Name="TranslatorPanel" IsVisible="{Binding IsTranslator}" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
           <TextBlock Text="文本翻译" Classes="heading" VerticalAlignment="Center" Margin="0,0,0,20" />
           <Border Grid.Row="2" Classes="card" ClipToBounds="True">
             <Grid RowDefinitions="66,*,54" ColumnDefinitions="*,1,*">
@@ -87,6 +87,9 @@
               </StackPanel>
             </Grid>
           </Grid>
+          <Border x:Name="TextDropHint" Grid.Row="2" IsVisible="False" IsHitTestVisible="False" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="10" Opacity="0.96">
+            <TextBlock x:Name="TextDropLabel" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Text="松开以导入文本" />
+          </Border>
         </Grid>
         <Grid IsVisible="{Binding IsHistory}" RowDefinitions="Auto,Auto,*">
           <TextBlock Text="翻译记录" Classes="heading" Margin="0,0,0,20" />

@@ -23,9 +23,13 @@ namespace AirLingo.Desktop.Views
         private OcrRuntime? _ocr;
         private IGlobalShortcut? _shortcut;
         private bool _applyingCapture;
+        private bool _importingText;
         public MainWindow()
         {
             InitializeComponent();
+            TranslatorPanel.AddHandler(DragDrop.DragOverEvent, TextDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+            TranslatorPanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => TextDropHint.IsVisible = false);
+            TranslatorPanel.AddHandler(DragDrop.DropEvent, TextDrop, RoutingStrategies.Bubble, handledEventsToo: true);
             PageTheme.RequestedThemeVariant = ActualThemeVariant;
             DataContextChanged += (_, _) =>
             {
@@ -265,16 +269,60 @@ namespace AirLingo.Desktop.Views
             {
                 var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "导入", AllowMultiple = false, FileTypeFilter = [new("文本文件") { Patterns = ["*.txt", "*.md"] }] });
                 if (files.Count == 0) { ViewModel.NotifyNotice("取消导入"); return; }
-                if (ViewModel.Busy) return;
-                await using var stream = await files[0].OpenReadAsync();
-                using var reader = new StreamReader(stream);
-                char[] buffer = new char[100001];
-                int count = await reader.ReadBlockAsync(buffer);
-                if (count > 100000) throw new IOException("单次最多支持 100,000 个字符，请拆分文本后导入。");
-                ViewModel.SourceText = new string(buffer, 0, count); ViewModel.Page = 0;
-                ViewModel.Notify("导入成功");
+                await ImportTextFileAsync(files[0]);
             }
             catch (Exception error) { ViewModel.ReportError(error); }
+        }
+
+        private string? TextDropError(IStorageItem[] files)
+        {
+            if (files.Length != 1) return "请一次拖入一个文本文件";
+            if (files[0] is not IStorageFile || !TextFileImport.Supports(files[0].Name)) return "仅支持 TXT、Markdown 文本文件";
+            if (ViewModel.Busy || ViewModel.ScreenshotBusy || _importingText) return "请等待当前任务完成后导入";
+            return null;
+        }
+
+        private void TextDragOver(object? sender, DragEventArgs e)
+        {
+            var files = e.DataTransfer.TryGetFiles()?.Take(2).ToArray();
+            if (files == null || files.Length == 0) return;
+            string? error = TextDropError(files);
+            e.DragEffects = error == null ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+            TextDropLabel.Text = error ?? "松开以导入文本";
+            TextDropHint.IsVisible = true;
+        }
+
+        private async void TextDrop(object? sender, DragEventArgs e)
+        {
+            TextDropHint.IsVisible = false;
+            var files = e.DataTransfer.TryGetFiles()?.Take(2).ToArray();
+            if (files == null || files.Length == 0) return;
+            e.Handled = true;
+            string? error = TextDropError(files);
+            if (error != null) { ViewModel.NotifyNotice(error); return; }
+            await ImportTextFileAsync((IStorageFile)files[0]);
+        }
+
+        private async Task ImportTextFileAsync(IStorageFile file)
+        {
+            if (_importingText || ViewModel.Busy || ViewModel.ScreenshotBusy) return;
+            _importingText = true;
+            long revision = ViewModel.InputRevision;
+            try
+            {
+                if (!TextFileImport.Supports(file.Name)) { ViewModel.NotifyNotice("仅支持 TXT、Markdown 文本文件"); return; }
+                await using var stream = await file.OpenReadAsync();
+                string text = await TextFileImport.ReadAsync(file.Name, stream, _captureLifetime.Token);
+                if (revision != ViewModel.InputRevision) { ViewModel.NotifyNotice("输入已更改，取消导入"); return; }
+                if (string.IsNullOrWhiteSpace(text)) { ViewModel.NotifyNotice("文件中没有可导入的文本"); return; }
+                ViewModel.SourceText = text;
+                ViewModel.Notify("导入成功");
+            }
+            catch (OperationCanceledException) { }
+            catch (InvalidDataException error) { ViewModel.NotifyNotice(error.Message); }
+            catch (Exception error) { ViewModel.ReportError(error); }
+            finally { _importingText = false; }
         }
 
         private async void ExportTranslation(object? sender, RoutedEventArgs e)
