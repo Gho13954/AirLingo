@@ -25,6 +25,17 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from prepare_ocr import MODELS as OCR_MODELS
 from prepare_speech import RESOURCES as SPEECH_RESOURCES, PACKAGES as SPEECH_PACKAGES
 speech = ROOT / "artifacts/speech-assets"
+hy = ROOT / "artifacts/hy-assets"
+hy_model = hy / "models/HY-MT1.5-1.8B-Q4_K_M.gguf"
+hy_runtime = hy / "runtime" / args.rid
+if not hy_model.exists() or not (hy_runtime / ("llama-server.exe" if args.rid == "win-x64" else "llama-server")).exists():
+    sys.exit("Run scripts/prepare_hunyuan.py before publishing.")
+with hy_model.open("rb") as stream:
+    if hashlib.file_digest(stream, "sha256").hexdigest() != "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7":
+        sys.exit("HY model SHA-256 mismatch.")
+for name in ["HY-License.txt", "llama-LICENSE", "NOTICE"]:
+    if not (hy / name).exists():
+        sys.exit("Missing HY license or notice: " + name)
 for name, (_, expected) in SPEECH_RESOURCES.items():
     file = speech / name
     if not file.exists():
@@ -78,6 +89,10 @@ subprocess.run(["dotnet", "publish", str(ROOT / "src/AirLingo.Desktop"), "-c", "
 for file in binary.glob("onnxruntime*.lib"):
     file.unlink()
 destination = (bundle / "Contents/Resources" if args.rid.startswith("osx-") else binary) / "offline"
+shutil.copytree(hy_runtime, destination / "hunyuan/runtime", symlinks=True)
+shutil.copy2(hy_model, destination / "hunyuan" / hy_model.name)
+for name in ["HY-License.txt", "llama-LICENSE", "NOTICE"]:
+    shutil.copy2(hy / name, destination / "hunyuan" / name)
 shutil.copytree(ocr, destination / "ocr")
 onnx_package = pathlib.Path.home() / ".nuget/packages/microsoft.ml.onnxruntime/1.32.0"
 for name in ["LICENSE", "ThirdPartyNotices.txt"]:
@@ -97,6 +112,7 @@ shutil.copy2(manifest, destination / manifest.name)
 if args.rid == "win-x64":
     for file in runtime.glob("*.dll"):
         if file.name.startswith(("msvcp", "vcruntime", "concrt")):
+            shutil.copy2(file, destination / "hunyuan/runtime" / file.name)
             shutil.copy2(file, binary / file.name)  # ONNX Runtime's app-local C++ dependencies.
 shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", binary / "THIRD_PARTY_NOTICES.md")
 if args.rid.startswith("osx-"):
