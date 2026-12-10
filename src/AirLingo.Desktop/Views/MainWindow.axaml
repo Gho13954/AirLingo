@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:AirLingo.Desktop.Controls" xmlns:vm="using:AirLingo.Desktop.ViewModels" xmlns:model="using:AirLingo.Model.Entity"
         x:Class="AirLingo.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel"
-        Title="AirLingo · 离线翻译" Width="1240" Height="820" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen" Icon="/Assets/airlingo.ico">
+        Title="AirLingo" Width="1240" Height="820" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen" Icon="/Assets/airlingo.ico">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TranslateCommand}" />
     <KeyBinding Gesture="Meta+Enter" Command="{Binding TranslateCommand}" />
@@ -198,25 +198,25 @@
               <Border Classes="card" Padding="24" IsEnabled="{Binding SettingsEditable}">
                 <StackPanel Spacing="18">
                   <TextBlock Text="偏好设置" Classes="section" />
-                  <Grid ColumnDefinitions="*,160"><StackPanel Spacing="5"><TextBlock Text="最近翻译记录" /><TextBlock Text="0 表示不保留" Classes="muted" FontSize="11" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding HistoryLimit}" Minimum="0" Maximum="1000" Increment="1" FormatString="0" /></Grid>
+                  <Grid ColumnDefinitions="*,160"><StackPanel Spacing="5"><TextBlock Text="翻译记录" /><TextBlock Text="0 表示不保留" Classes="muted" FontSize="11" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding HistoryLimit}" Minimum="0" Maximum="1000" Increment="1" FormatString="0" /></Grid>
                   <Grid ColumnDefinitions="*,220">
-                    <TextBlock Text="截图快捷键" VerticalAlignment="Center" />
+                    <TextBlock Text="截图" VerticalAlignment="Center" />
                     <Grid Grid.Column="1">
-                      <Button x:Name="ShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ScreenshotShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="截图快捷键" />
+                      <Button x:Name="ShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ScreenshotShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="截图" />
                       <Button Classes="inlineClear" HorizontalAlignment="Right" Margin="0,0,10,0" Tag="Screenshot" Click="ClearShortcut" IsVisible="{Binding HasScreenshotShortcut}" ToolTip.Tip="清空" AutomationProperties.Name="清空截图快捷键"><controls:ActionIcon Kind="ClearCircle" Width="14" Height="14" /></Button>
                     </Grid>
                   </Grid>
                   <Grid ColumnDefinitions="*,220">
-                    <StackPanel Spacing="5"><TextBlock Text="隐藏窗口快捷键" /><TextBlock Text="仅在应用窗口内生效" Classes="muted" FontSize="11" /></StackPanel>
+                    <StackPanel Spacing="5"><TextBlock Text="隐藏窗口" /><TextBlock Text="仅在应用窗口内生效" Classes="muted" FontSize="11" /></StackPanel>
                     <Grid Grid.Column="1">
-                      <Button x:Name="MinimizeShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding MinimizeShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="隐藏窗口快捷键" />
+                      <Button x:Name="MinimizeShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding MinimizeShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="隐藏窗口" />
                       <Button Classes="inlineClear" HorizontalAlignment="Right" Margin="0,0,10,0" Tag="Hide" Click="ClearShortcut" IsVisible="{Binding HasMinimizeShortcut}" ToolTip.Tip="清空" AutomationProperties.Name="清空隐藏窗口快捷键"><controls:ActionIcon Kind="ClearCircle" Width="14" Height="14" /></Button>
                     </Grid>
                   </Grid>
                   <Grid ColumnDefinitions="*,220">
-                    <TextBlock Text="显示窗口快捷键" VerticalAlignment="Center" />
+                    <TextBlock Text="显示窗口" VerticalAlignment="Center" />
                     <Grid Grid.Column="1">
-                      <Button x:Name="ShowShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ShowShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="显示窗口快捷键" />
+                      <Button x:Name="ShowShortcutRecorder" Classes="outlined" Padding="36,0" Click="BeginShortcutRecording" LostFocus="ShortcutLostFocus" Content="{Binding ShowShortcutLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="录入快捷键" AutomationProperties.Name="显示窗口" />
                       <Button Classes="inlineClear" HorizontalAlignment="Right" Margin="0,0,10,0" Tag="Show" Click="ClearShortcut" IsVisible="{Binding HasShowShortcut}" ToolTip.Tip="清空" AutomationProperties.Name="清空显示窗口快捷键"><controls:ActionIcon Kind="ClearCircle" Width="14" Height="14" /></Button>
                     </Grid>
                   </Grid>
